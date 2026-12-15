@@ -1,204 +1,66 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Inicio from "./componentes/inicio";
-//////////////////////////////
-import Clientes from "./componentes/clientes/clientes";
-import AgregarCliente from "./componentes/clientes/agregarCliente/AgregarCliente"; // Asegúrate de importar correctamente tus componentes
+import Clientes from "./componentes/clientes";
+import Mercaderia from "./componentes/mercaderia";
+import Venta from "./componentes/venta";
+import CalendarioCaja from "./componentes/calendarioCaja";
 
-import EditarCliente from "./componentes/clientes/editarCliente/EditarCliente";
-import CobrarCliente from "./componentes/clientes/cobrarCliente/CobrarCliente";
-//////////////////////////////////////
-import Mercaderia from "./componentes/mercaderia/mercaderia";
-import AgregarMercaderia from "./componentes/mercaderia/agregarMercaderia/AgregarMercaderia";
-import CambiarPrecio from "./componentes/mercaderia/cambiarPrecio/CambiarPrecio";
-//////////////////////////
-import Venta from "./componentes/venta/venta";
-import CalendarioCaja from "./componentes/calendarioCaja/calendarioCaja";
+const ESTILOS_APP = `
+  html,
+  body {
+    margin: 0;
+    padding: 0;
+    background-color: #f8fafc;
+    color: #1e293b;
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+
+  .app-shell {
+    min-height: 100vh;
+    width: 100%;
+  }
+`;
 
 const App = () => {
-  const [mostrarInicio, setMostrarInicio] = useState(true);
-  //clientes
-  const [mostrarClientes, setMostrarClientes] = useState(true);
-  const [mostrarAgregarCliente, setMostrarAgregarCliente] = useState(false);
-  const [mostrarEditarCliente, setMostrarEditarCliente] = useState(false);
-  const [mostrarCobrarCliente, setMostrarCobrarCliente] = useState(false);
-  const [selectedCliente, setSelectedCliente] = useState(null);
+  const [vistaActiva, setVistaActiva] = useState("inicio");
 
-  //mercaderia
-  const [mostrarMercaderia, setMostrarMercaderia] = useState(false);
-  const [mostrarAgregarMercaderia, setMostrarAgregarMercaderia] =
-    useState(false);
-
-  const [mostrarCambiarPrecio, setMostrarCambiarPrecio] = useState(false);
-
-  const [selectedMercaderia, setSelectedMercaderia] = useState(null);
-  ///////////////////////////////
-  const [mostrarVenta, setMostrarVenta] = useState(false);
-  const [mostrarCalendarioCaja, setMostrarCalendarioCaja] = useState(false);
-
-  ///////////////////////////////
-
-  //funciones de inicio/////
+  useEffect(() => {
+    const styleId = "estilos-app-unificado";
+    if (!document.getElementById(styleId)) {
+      const styleEl = document.createElement("style");
+      styleEl.id = styleId;
+      styleEl.textContent = ESTILOS_APP;
+      document.head.appendChild(styleEl);
+    }
+  }, []);
 
   const mostrarComponenteInicio = (componente) => {
-    setMostrarInicio(false);
-    setMostrarClientes(false);
-    setMostrarMercaderia(false);
-    setMostrarVenta(false);
-    setMostrarCalendarioCaja(false);
-
-    switch (componente) {
-      case "clientes":
-        setMostrarClientes(true);
-        break;
-      case "mercaderia":
-        setMostrarMercaderia(true);
-        break;
-      case "venta":
-        setMostrarVenta(true);
-        break;
-      case "calendarioCaja":
-        setMostrarCalendarioCaja(true);
-        break;
-      default:
-        break;
-    }
+    setVistaActiva(componente || "inicio");
   };
 
   const handleBackInicio = () => {
-    setMostrarInicio(true);
-    setMostrarClientes(false);
-    setMostrarMercaderia(false);
-    setMostrarVenta(false);
-    setMostrarCalendarioCaja(false);
+    setVistaActiva("inicio");
   };
-
-  ////////////////////////
-
-  //funciones de clientes///////
-  const handleMostrarComponente = (componente) => {
-    setMostrarClientes(false);
-    setMostrarAgregarCliente(false);
-
-    setMostrarEditarCliente(false);
-    setMostrarCobrarCliente(false);
-
-    switch (componente) {
-      case "clientes":
-        setMostrarClientes(true);
-        break;
-      case "agregarCliente":
-        setMostrarAgregarCliente(true);
-        break;
-      case "editarCliente":
-        setMostrarEditarCliente(true);
-        break;
-      case "cobrarCliente":
-        setMostrarCobrarCliente(true);
-        break;
-      default:
-        break;
-    }
-  };
-
-  const handleBack = () => {
-    setMostrarClientes(true);
-    setMostrarAgregarCliente(false);
-    setMostrarEditarCliente(false);
-    setMostrarCobrarCliente(false);
-  };
-
-  const handleSelectCliente = (cliente) => {
-    setSelectedCliente(cliente);
-  };
-  //////////////////////////////
-
-  //funciones de mercaderia///////
-  const handleMostrarComponenteMercaderia = (componente) => {
-    setMostrarMercaderia(false);
-    setMostrarAgregarMercaderia(false);
-    setMostrarCambiarPrecio(false);
-
-    switch (componente) {
-      case "Mercaderias":
-        setMostrarMercaderia(true);
-        break;
-      case "agregarMercaderia":
-        setMostrarAgregarMercaderia(true);
-        break;
-      case "CambiarPrecio":
-        setMostrarCambiarPrecio(true);
-        setMostrarMercaderia(true);
-        break;
-      default:
-        break;
-    }
-  };
-
-  const handleBackMercaderia = () => {
-    setMostrarMercaderia(true);
-    setMostrarAgregarMercaderia(false);
-    setMostrarCambiarPrecio(false);
-  };
-
-  const handleSelectMercaderia = (Mercaderia) => {
-    setSelectedMercaderia(Mercaderia);
-  };
-  //////////////////////////////
 
   return (
-    <div>
-      {mostrarInicio && <Inicio mostrar={mostrarComponenteInicio} />}
+    <div className="app-shell">
+      {vistaActiva === "inicio" && <Inicio mostrar={mostrarComponenteInicio} />}
 
-      {!mostrarInicio && mostrarClientes && (
-        <Clientes
-          mostrar={handleMostrarComponente}
-          handleSelectCliente={handleSelectCliente}
-          handleBackInicio={handleBackInicio}
-        />
+      {vistaActiva === "clientes" && (
+        <Clientes handleBackInicio={handleBackInicio} />
       )}
 
-      {mostrarAgregarCliente && <AgregarCliente handleBack={handleBack} />}
-
-      {mostrarEditarCliente && (
-        <EditarCliente
-          handleBack={handleBack}
-          selectedCliente={selectedCliente}
-        />
+      {vistaActiva === "mercaderia" && (
+        <Mercaderia handleBackInicio={handleBackInicio} />
       )}
 
-      {mostrarCobrarCliente && (
-        <CobrarCliente
-          handleBack={handleBack}
-          selectedCliente={selectedCliente}
-        />
-      )}
+      {vistaActiva === "venta" && <Venta handleBackInicio={handleBackInicio} />}
 
-      {!mostrarInicio && mostrarMercaderia && (
-        <Mercaderia
-          mostrar={handleMostrarComponenteMercaderia}
-          handleSelectMercaderia={handleSelectMercaderia}
-          handleBackInicio={handleBackInicio}
-        />
-      )}
-      {mostrarAgregarMercaderia && (
-        <AgregarMercaderia handleBackMercaderia={handleBackMercaderia} />
-      )}
-
-      {mostrarCambiarPrecio && (
-        <CambiarPrecio
-          handleBackMercaderia={handleBackMercaderia}
-          selectedMercaderia={selectedMercaderia}
-        />
-      )}
-
-      {!mostrarInicio && mostrarVenta && (
-        <Venta handleBackInicio={handleBackInicio} />
-      )}
-
-      {!mostrarInicio && mostrarCalendarioCaja && (
+      {vistaActiva === "calendarioCaja" && (
         <CalendarioCaja handleBackInicio={handleBackInicio} />
       )}
     </div>
   );
 };
+
 export default App;

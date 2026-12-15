@@ -1,0 +1,993 @@
+import React, { useState, useEffect } from "react";
+import {
+  obtenerFechaActual,
+  procesarCaja,
+  actualizarStockDespuesVenta,
+} from "./funciones";
+
+const ESTILOS_VENTAS = `
+  * {
+    box-sizing: border-box;
+  }
+
+  .ventas-container {
+    max-width: 1360px;
+    margin: 0 auto;
+    padding: 18px 24px 36px;
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    color: #1e293b;
+    background-color: #f8fafc;
+    min-height: 100vh;
+  }
+
+  .volverInicioV {
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    color: #0f172a;
+    border-radius: 8px;
+    padding: 8px 14px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    margin-bottom: 14px;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+  }
+
+  .volverInicioV:hover {
+    background-color: #e2e8f0;
+    border-color: #94a3b8;
+  }
+
+  .ventas-container h1 {
+    margin: 0 0 20px;
+    padding: 16px 24px;
+    background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+    color: #ffffff;
+    border-radius: 12px;
+    font-size: 30px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    text-align: left;
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.12);
+  }
+
+  .buscador-container {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    background-color: #ffffff;
+    padding: 16px 18px;
+    border-radius: 12px;
+    border: 1px solid #e2e8f0;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+    margin-bottom: 20px;
+  }
+
+  .buscador-input-group {
+    position: relative;
+    flex: 1 1 210px;
+    min-width: 180px;
+  }
+
+  .buscador-container input[type="text"] {
+    width: 100%;
+    padding: 11px 14px;
+    font-size: 15px;
+    color: #0f172a;
+    background-color: #f8fafc;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    outline: none;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+  }
+
+  .buscador-container input[type="text"]:focus {
+    background-color: #ffffff;
+    border-color: #2563eb;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+  }
+
+  .contador-productos {
+    margin: 0 0 0 auto;
+    padding: 8px 14px;
+    background-color: #eff6ff;
+    color: #1d4ed8;
+    border: 1px solid #bfdbfe;
+    border-radius: 999px;
+    font-size: 15px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  .sugerencias-nombres {
+    list-style: none;
+    padding: 6px 0;
+    margin: 4px 0 0;
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    background-color: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+    box-shadow: 0 10px 25px rgba(15, 23, 42, 0.14);
+    max-height: 240px;
+    overflow-y: auto;
+    z-index: 30;
+  }
+
+  .sugerencias-nombres li {
+    padding: 10px 14px;
+    font-size: 15px;
+    color: #1e293b;
+    cursor: pointer;
+    text-align: left;
+    border-bottom: 1px solid #f1f5f9;
+    transition: background-color 0.12s ease;
+  }
+
+  .sugerencias-nombres li:last-child {
+    border-bottom: none;
+  }
+
+  .sugerencias-nombres li:hover {
+    background-color: #eff6ff;
+    color: #1d4ed8;
+  }
+
+  .ventas-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.7fr) minmax(290px, 1fr);
+    gap: 20px;
+    align-items: start;
+  }
+
+  .tabla-ventas-wrapper {
+    background-color: #ffffff;
+    border-radius: 12px;
+    border: 1px solid #e2e8f0;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+    overflow-x: auto;
+  }
+
+  .tabla-ventas {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  .tabla-ventas th {
+    background-color: #2563eb;
+    color: #ffffff;
+    padding: 13px 12px;
+    text-align: center;
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: 0.3px;
+  }
+
+  .tabla-ventas td {
+    padding: 11px 12px;
+    font-size: 16px;
+    color: #1e293b;
+    text-align: center;
+    border-bottom: 1px solid #e2e8f0;
+    vertical-align: middle;
+  }
+
+  .tabla-ventas tbody tr:nth-child(even) {
+    background-color: #f8fafc;
+  }
+
+  .tabla-ventas tbody tr:hover {
+    background-color: #eff6ff;
+  }
+
+  .tabla-ventas input[type="number"] {
+    width: 72px;
+    padding: 6px 8px;
+    font-size: 15px;
+    font-weight: 600;
+    text-align: center;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    background-color: #ffffff;
+  }
+
+  .sacarProducto {
+    background-color: #fee2e2;
+    color: #b91c1c;
+    border: 1px solid #fecaca;
+    border-radius: 6px;
+    width: 32px;
+    height: 32px;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: background-color 0.15s ease, color 0.15s ease;
+  }
+
+  .sacarProducto:hover {
+    background-color: #dc2626;
+    color: #ffffff;
+  }
+
+  .panel-cobro-columna {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .parte-dos {
+    background-color: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    overflow: hidden;
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06);
+  }
+
+  .parte-dos .total-banner {
+    margin: 0;
+    padding: 18px 16px;
+    background: linear-gradient(135deg, #dc2626 0%, #b91c1c 100%);
+    color: #ffffff;
+    font-size: 28px;
+    font-weight: 800;
+    text-align: center;
+    letter-spacing: 0.3px;
+  }
+
+  .button-container {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 16px;
+  }
+
+  .button-container button {
+    width: 100%;
+    padding: 13px 16px;
+    margin: 0;
+    border: none;
+    border-radius: 10px;
+    font-size: 16px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: transform 0.1s ease, filter 0.15s ease, opacity 0.15s ease;
+  }
+
+  .button-container button:hover:not(:disabled) {
+    filter: brightness(1.07);
+  }
+
+  .button-container button:active:not(:disabled) {
+    transform: scale(0.99);
+  }
+
+  .button-container button:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  .button-container button:nth-child(1) {
+    background-color: #1d4ed8;
+    color: #ffffff;
+  }
+
+  .button-container button:nth-child(2) {
+    background-color: #ea580c;
+    color: #ffffff;
+  }
+
+  .button-container button:nth-child(3) {
+    background-color: #0f172a;
+    color: #ffffff;
+  }
+
+  .arca-mensaje {
+    margin: 0 16px 16px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.35;
+  }
+
+  .arca-mensaje--ok {
+    background-color: #dcfce7;
+    color: #14532d;
+    border: 1px solid #86efac;
+  }
+
+  .arca-mensaje--error {
+    background-color: #fee2e2;
+    color: #7f1d1d;
+    border: 1px solid #fca5a5;
+  }
+
+  .tabla-clientes {
+    background-color: #ffffff;
+    color: #1e293b;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    padding: 16px;
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06);
+  }
+
+  .tabla-clientes h2 {
+    margin: 0 0 12px;
+    padding: 0;
+    font-size: 18px;
+    font-weight: 700;
+    color: #0f172a;
+  }
+
+  .tabla-clientes .buscador-cliente-fiado {
+    width: 100%;
+    padding: 10px 12px;
+    margin-bottom: 10px;
+    font-size: 14px;
+    color: #0f172a;
+    background-color: #f8fafc;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    outline: none;
+  }
+
+  .tabla-clientes .buscador-cliente-fiado:focus {
+    background-color: #ffffff;
+    border-color: #2563eb;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+  }
+
+  .tabla-clientes .btn-guardar-fiado {
+    width: 100%;
+    padding: 11px 12px;
+    margin: 0 0 12px;
+    border: none;
+    border-radius: 10px;
+    background-color: #16a34a;
+    color: #ffffff;
+    font-size: 16px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background-color 0.15s ease, opacity 0.15s ease;
+  }
+
+  .tabla-clientes .btn-guardar-fiado:hover:not(:disabled) {
+    background-color: #15803d;
+  }
+
+  .tabla-clientes .btn-guardar-fiado:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  .tabla-clientes .lista-clientes-scroll {
+    max-height: 260px;
+    overflow-y: auto;
+  }
+
+  .tabla-clientes table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  .tabla-clientes tr {
+    border-bottom: 1px solid #f1f5f9;
+  }
+
+  .tabla-clientes td {
+    padding: 8px 6px;
+    font-size: 15px;
+  }
+
+  .tabla-clientes label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+    width: 100%;
+  }
+
+  @media (max-width: 960px) {
+    .ventas-layout {
+      grid-template-columns: 1fr;
+    }
+
+    .contador-productos {
+      margin-left: 0;
+    }
+  }
+`;
+
+const Ventas = ({ handleBackInicio }) => {
+  const [busquedaCodigo, setBusquedaCodigo] = useState("");
+  const [busquedaNombre, setBusquedaNombre] = useState("");
+  const [busquedaCliente, setBusquedaCliente] = useState("");
+  const [precioIngresado, setPrecioIngresado] = useState("");
+  const [productosSeleccionados, setProductosSeleccionados] = useState([]);
+  const [sugerenciasNombres, setSugerenciasNombres] = useState([]);
+  const [todosLosProductos, setTodosLosProductos] = useState([]);
+  const [clientes, setClientes] = useState([]);
+  const [mostrarClientes, setMostrarClientes] = useState(false);
+  const [mostrarSugerencias, setMostrarSugerencias] = useState(false);
+  const [clienteSeleccionadoId, setClienteSeleccionadoId] = useState(null);
+  const [facturandoArca, setFacturandoArca] = useState(false);
+  const [estadoArca, setEstadoArca] = useState(null);
+
+  useEffect(() => {
+    const styleId = "estilos-ventas-unificado";
+    if (!document.getElementById(styleId)) {
+      const styleEl = document.createElement("style");
+      styleEl.id = styleId;
+      styleEl.textContent = ESTILOS_VENTAS;
+      document.head.appendChild(styleEl);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (mostrarClientes) {
+      const obtenerClientes = async () => {
+        try {
+          const response = await fetch("http://localhost:3000/clientes");
+          if (response.ok) {
+            const data = await response.json();
+            setClientes(data);
+          } else {
+            console.error("Error al obtener clientes:", response.status);
+          }
+        } catch (error) {
+          console.error("Error al obtener clientes:", error.message);
+        }
+      };
+
+      obtenerClientes();
+    } else {
+      setBusquedaCliente("");
+    }
+  }, [mostrarClientes]);
+
+  useEffect(() => {
+    const fetchData = async () => {
+      try {
+        const response = await fetch(
+          `http://localhost:3000/mercaderia/codigo/${busquedaCodigo}`,
+        );
+        if (response.ok) {
+          const producto = await response.json();
+          handleAgregarProducto({ ...producto, cantidad: 1 });
+          setBusquedaCodigo("");
+        } else {
+          console.error(
+            `Error de red: ${response.status} - ${response.statusText}`,
+          );
+        }
+      } catch (error) {
+        console.error("Error durante la solicitud:", error);
+      }
+    };
+
+    if (busquedaCodigo.trim() !== "") {
+      fetchData();
+    }
+  }, [busquedaCodigo]);
+
+  useEffect(() => {
+    const fetchTodosLosProductos = async () => {
+      try {
+        const response = await fetch("http://localhost:3000/mercaderia");
+        if (response.ok) {
+          const productos = await response.json();
+          const productosFiltrados = productos.filter(
+            (producto) =>
+              producto.Nombre !== "-" &&
+              producto.Nombre !== "Resto de un pago realizado",
+          );
+          setTodosLosProductos(productosFiltrados);
+        } else {
+          console.error(
+            `Error de red: ${response.status} - ${response.statusText}`,
+          );
+        }
+      } catch (error) {
+        console.error("Error durante la solicitud:", error);
+      }
+    };
+
+    fetchTodosLosProductos();
+  }, []);
+
+  useEffect(() => {
+    if (mostrarSugerencias) {
+      const sugerencias = todosLosProductos
+        .filter(
+          (producto) =>
+            producto.Nombre &&
+            producto.Nombre.toLowerCase().includes(
+              busquedaNombre.toLowerCase(),
+            ),
+        )
+        .map((producto) => producto.Nombre);
+
+      setSugerenciasNombres(sugerencias);
+    } else {
+      setSugerenciasNombres([]);
+    }
+  }, [busquedaNombre, todosLosProductos, mostrarSugerencias]);
+
+  const handleAgregarProducto = (productoNuevo) => {
+    const cantidadNueva = productoNuevo.cantidad || 1;
+
+    setProductosSeleccionados((prevProductos) => {
+      const indexExistente = prevProductos.findIndex(
+        (p) => p.codigo === productoNuevo.codigo,
+      );
+
+      if (indexExistente !== -1) {
+        const productosActualizados = [...prevProductos];
+        const cantidadExistente =
+          parseFloat(productosActualizados[indexExistente].cantidad) || 1;
+
+        productosActualizados[indexExistente] = {
+          ...productosActualizados[indexExistente],
+          cantidad: cantidadExistente + cantidadNueva,
+        };
+
+        return productosActualizados;
+      } else {
+        return [productoNuevo, ...prevProductos];
+      }
+    });
+  };
+
+  const handleFiadoClick = () => {
+    setMostrarClientes((prev) => !prev);
+  };
+
+  const handleKeyPress = (e) => {
+    if (e.key === "Enter" && !isNaN(parseFloat(precioIngresado))) {
+      const nuevoProducto = {
+        codigo: precioIngresado.toString() + "000000",
+        Nombre: "-",
+        Precio: parseFloat(precioIngresado),
+        cantidad: 1,
+      };
+
+      handleAgregarProducto(nuevoProducto);
+      setPrecioIngresado("");
+    }
+  };
+
+  const handleChangeCodigo = (e) => {
+    setBusquedaCodigo(e.target.value);
+  };
+
+  const handleChangeNombre = (e) => {
+    setBusquedaNombre(e.target.value);
+    setMostrarSugerencias(e.target.value.trim() !== "");
+  };
+
+  const handleClickSugerencia = async (nombre) => {
+    try {
+      const response = await fetch(
+        `http://localhost:3000/mercaderia/?Nombre_like=${nombre}&Nombre_ne=Resto%20de%20un%20pago%20realizado&Nombre_ne=-`,
+      );
+
+      if (response.ok) {
+        const productos = await response.json();
+        const producto = productos.find((p) => p.Nombre === nombre);
+
+        if (producto) {
+          handleAgregarProducto({ ...producto, cantidad: 1 });
+          setBusquedaNombre("");
+          setSugerenciasNombres([]);
+          setMostrarSugerencias(false);
+        } else {
+          console.error("Producto no encontrado para el nombre:", nombre);
+        }
+      } else {
+        console.error(
+          `Error al obtener la lista de productos. Código de respuesta: ${response.status}`,
+        );
+      }
+    } catch (error) {
+      console.error("Error al realizar la solicitud:", error.message);
+    }
+  };
+
+  const handleInputBlur = () => {
+    setTimeout(() => {
+      setMostrarSugerencias(false);
+    }, 120);
+  };
+
+  const handleRemoveProducto = (index) => {
+    const nuevosProductos = [...productosSeleccionados];
+    nuevosProductos.splice(index, 1);
+    setProductosSeleccionados(nuevosProductos);
+  };
+
+  const calcularTotal = () => {
+    const total = productosSeleccionados.reduce((total, producto) => {
+      const cantidad = parseFloat(producto.cantidad) || 1;
+      return total + cantidad * parseFloat(producto.Precio);
+    }, 0);
+    return parseFloat(total.toFixed(2));
+  };
+
+  const handleCantidadChange = (e, index) => {
+    const valor = e.target.value;
+    const nuevosProductos = [...productosSeleccionados];
+    nuevosProductos[index].cantidad = valor === "" ? "" : parseFloat(valor);
+    setProductosSeleccionados(nuevosProductos);
+  };
+
+  const handleClienteSeleccionado = (id) => {
+    setClienteSeleccionadoId(id);
+  };
+
+  const handlePagoVirtualClick = async () => {
+    const totalVenta = calcularTotal();
+    if (totalVenta <= 0 || facturandoArca) return;
+
+    const fechaVenta = obtenerFechaActual();
+    const itemsParaLimpiar = [...productosSeleccionados];
+
+    setFacturandoArca(true);
+    setEstadoArca(null);
+
+    try {
+      await procesarCaja("cuentaDni", totalVenta, obtenerFechaActual);
+      await actualizarStockDespuesVenta(itemsParaLimpiar);
+      setProductosSeleccionados([]);
+
+      const response = await fetch("http://localhost:3000/arca/facturar", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          total: totalVenta,
+          medioPago: "cuentaDni",
+          fecha: fechaVenta,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (response.ok && data?.ok) {
+        setEstadoArca({
+          tipo: "ok",
+          mensaje: data.modoPrueba
+            ? `Pago virtual registrado (modo prueba) - CAE sim: ${data.cae}`
+            : `Comprobante ARCA aprobado - CAE: ${data.cae}`,
+        });
+      } else {
+        setEstadoArca({
+          tipo: "error",
+          mensaje:
+            data?.error ||
+            "Venta guardada en caja/stock, pero hubo un problema al registrar en ARCA.",
+        });
+      }
+    } catch (error) {
+      console.error("Error en Pago virtual / ARCA:", error);
+      setEstadoArca({
+        tipo: "error",
+        mensaje:
+          "Venta procesada, sin respuesta del servicio ARCA en localhost:3000.",
+      });
+    } finally {
+      setFacturandoArca(false);
+    }
+  };
+
+  const handleGuardarClick = async () => {
+    if (clienteSeleccionadoId !== null && productosSeleccionados.length > 0) {
+      try {
+        const fechaHoy = obtenerFechaActual();
+
+        const mercaderiaResponse = await fetch(
+          "http://localhost:3000/mercaderia",
+        );
+        const productosExistentes = await mercaderiaResponse.json();
+        const codigosRegistrados = productosExistentes.map((p) => p.codigo);
+
+        for (const producto of productosSeleccionados) {
+          const cantidad = producto.cantidad || 1;
+
+          if (producto.Nombre === "-") {
+            const codigoGenerado = `${producto.Precio}000000`;
+
+            if (!codigosRegistrados.includes(codigoGenerado)) {
+              await fetch("http://localhost:3000/mercaderia", {
+                method: "POST",
+                headers: {
+                  "Content-Type": "application/json",
+                },
+                body: JSON.stringify({
+                  codigo: codigoGenerado,
+                  Nombre: "-",
+                  Precio: producto.Precio,
+                }),
+              });
+
+              codigosRegistrados.push(codigoGenerado);
+            }
+          }
+
+          const codigoClienteMercaderia =
+            producto.Nombre === "-"
+              ? `${producto.Precio}000000`
+              : producto.codigo;
+
+          await fetch("http://localhost:3000/cliente_mercaderia", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              ClienteID: clienteSeleccionadoId,
+              codigo: codigoClienteMercaderia,
+              fecha: fechaHoy,
+              cantidad: cantidad,
+            }),
+          });
+        }
+        await procesarCaja("fiado", calcularTotal(), obtenerFechaActual);
+        await actualizarStockDespuesVenta(productosSeleccionados);
+
+        setProductosSeleccionados([]);
+        setMostrarClientes(false);
+        setClienteSeleccionadoId(null);
+        setBusquedaCliente("");
+      } catch (error) {
+        console.error("Error al guardar datos:", error.message);
+      }
+    } else {
+      console.warn("Ningún cliente seleccionado o productos para guardar.");
+    }
+  };
+
+  const totalUnidades = productosSeleccionados.reduce((total, prod) => {
+    const cant = parseFloat(prod.cantidad);
+    if (Number.isInteger(cant)) {
+      return total + Math.abs(cant);
+    }
+    return total + 1;
+  }, 0);
+
+  const clientesFiltrados = [...clientes]
+    .filter((cliente) =>
+      String(cliente.Nombre || "")
+        .toLowerCase()
+        .includes(busquedaCliente.trim().toLowerCase()),
+    )
+    .sort((a, b) =>
+      String(a.Nombre || "").localeCompare(String(b.Nombre || "")),
+    );
+
+  return (
+    <div className="ventas-container">
+      <button
+        type="button"
+        onClick={handleBackInicio}
+        className="volverInicioV"
+      >
+        ← Volver
+      </button>
+
+      <h1>Ventas</h1>
+
+      <div className="buscador-container">
+        <div className="buscador-input-group">
+          <input
+            type="text"
+            placeholder="Buscar por código"
+            value={busquedaCodigo}
+            onChange={handleChangeCodigo}
+          />
+        </div>
+
+        <div className="buscador-input-group">
+          <input
+            type="text"
+            placeholder="Ingresar precio (Enter)"
+            value={precioIngresado}
+            onChange={(e) => setPrecioIngresado(e.target.value)}
+            onKeyPress={handleKeyPress}
+          />
+        </div>
+
+        <div className="buscador-input-group">
+          <input
+            type="text"
+            placeholder="Buscar por nombre"
+            value={busquedaNombre}
+            onChange={handleChangeNombre}
+            onFocus={() => setMostrarSugerencias(busquedaNombre.trim() !== "")}
+            onBlur={handleInputBlur}
+          />
+
+          {sugerenciasNombres.length > 0 && (
+            <ul className="sugerencias-nombres">
+              {sugerenciasNombres
+                .filter(
+                  (nombre) =>
+                    !nombre.startsWith("Resto del pago") && nombre !== "-",
+                )
+                .map((nombre, index) => (
+                  <li
+                    key={index}
+                    onMouseDown={() => handleClickSugerencia(nombre)}
+                  >
+                    {nombre}
+                  </li>
+                ))}
+            </ul>
+          )}
+        </div>
+
+        <p className="contador-productos">
+          Total de productos: {totalUnidades}
+        </p>
+      </div>
+
+      <div className="ventas-layout">
+        <div className="tabla-ventas-wrapper">
+          <table className="tabla-ventas">
+            <thead>
+              <tr>
+                <th style={{ width: "85px" }}>Cant</th>
+                <th>Nombre</th>
+                <th style={{ width: "110px" }}>Unidad</th>
+                <th style={{ width: "110px" }}>Total</th>
+                <th style={{ width: "52px" }}></th>
+              </tr>
+            </thead>
+            <tbody>
+              {productosSeleccionados.map((producto, index) => {
+                const cantidad = parseFloat(producto.cantidad) || 1;
+                const total =
+                  Math.round(cantidad * producto.Precio * 100) / 100;
+
+                return (
+                  <tr key={index}>
+                    <td>
+                      <input
+                        type="number"
+                        min="0.05"
+                        step="0.05"
+                        value={producto.cantidad}
+                        onChange={(e) => handleCantidadChange(e, index)}
+                      />
+                    </td>
+                    <td>{producto.Nombre}</td>
+                    <td>$ {producto.Precio}</td>
+                    <td>$ {total}</td>
+                    <td>
+                      <button
+                        className="sacarProducto"
+                        type="button"
+                        onClick={() => handleRemoveProducto(index)}
+                        title="Quitar producto"
+                      >
+                        ✕
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+
+        <div className="panel-cobro-columna">
+          <div className="parte-dos">
+            <p className="total-banner">Total Venta: $ {calcularTotal()}</p>
+            <div className="button-container">
+              <button
+                type="button"
+                onClick={async () => {
+                  await procesarCaja(
+                    "efectivo",
+                    calcularTotal(),
+                    obtenerFechaActual,
+                  );
+                  await actualizarStockDespuesVenta(productosSeleccionados);
+                  setProductosSeleccionados([]);
+                }}
+                disabled={calcularTotal() === 0 || facturandoArca}
+              >
+                Efectivo
+              </button>
+              <button
+                type="button"
+                onClick={handlePagoVirtualClick}
+                disabled={calcularTotal() === 0 || facturandoArca}
+              >
+                {facturandoArca ? "Procesando..." : "Pago virtual"}
+              </button>
+              <button
+                type="button"
+                onClick={handleFiadoClick}
+                disabled={calcularTotal() === 0 || facturandoArca}
+              >
+                Cuenta
+              </button>
+            </div>
+
+            {estadoArca && (
+              <p
+                className={`arca-mensaje ${
+                  estadoArca.tipo === "ok"
+                    ? "arca-mensaje--ok"
+                    : "arca-mensaje--error"
+                }`}
+              >
+                {estadoArca.mensaje}
+              </p>
+            )}
+          </div>
+
+          {mostrarClientes && (
+            <div className="tabla-clientes">
+              <h2>Lista de Clientes</h2>
+
+              <input
+                type="text"
+                className="buscador-cliente-fiado"
+                placeholder="Buscar cliente..."
+                value={busquedaCliente}
+                onChange={(e) => setBusquedaCliente(e.target.value)}
+              />
+
+              <button
+                type="button"
+                className="btn-guardar-fiado"
+                onClick={handleGuardarClick}
+                disabled={clienteSeleccionadoId === null}
+              >
+                Guardar
+              </button>
+
+              <div className="lista-clientes-scroll">
+                <table>
+                  <tbody>
+                    {clientesFiltrados.map((cliente) => (
+                      <tr key={cliente.ClienteID}>
+                        <td>
+                          <label>
+                            <input
+                              type="radio"
+                              name="clienteRadio"
+                              value={cliente.ClienteID}
+                              checked={
+                                clienteSeleccionadoId === cliente.ClienteID
+                              }
+                              onChange={() =>
+                                handleClienteSeleccionado(cliente.ClienteID)
+                              }
+                            />
+                            <span>{cliente.Nombre}</span>
+                          </label>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default Ventas;

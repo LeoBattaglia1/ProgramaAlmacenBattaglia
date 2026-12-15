@@ -8,46 +8,22 @@ var __decorate = (this && this.__decorate) || function (decorators, target, key,
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.AppModule = void 0;
 const common_1 = require("@nestjs/common");
-const typeorm_1 = require("@nestjs/typeorm");
-const config_1 = require("@nestjs/config"); // Importamos las herramientas de configuración
+const config_1 = require("@nestjs/config");
 const app_controller_1 = require("./app.controller");
 const app_service_1 = require("./app.service");
-const mercaderia_module_1 = require("./mercaderia/mercaderia.module");
-const clientes_module_1 = require("./clientes/clientes.module");
-const cliente_mercaderia_module_1 = require("./cliente_mercaderia/cliente_mercaderia.module");
-const caja_module_1 = require("./caja/caja.module");
+const router_controller_1 = require("./router.controller");
+const router_service_1 = require("./router.service");
 let AppModule = class AppModule {
 };
 exports.AppModule = AppModule;
 exports.AppModule = AppModule = __decorate([
     (0, common_1.Module)({
         imports: [
-            // Configuramos el módulo para leer el archivo .env
             config_1.ConfigModule.forRoot({
                 isGlobal: true,
             }),
-            // Configuramos la base de datos de forma asíncrona para esperar los datos del .env
-            typeorm_1.TypeOrmModule.forRootAsync({
-                imports: [config_1.ConfigModule],
-                inject: [config_1.ConfigService],
-                useFactory: (configService) => ({
-                    type: 'mysql',
-                    // Aquí ocurre la magia: busca DB_HOST en el .env, si no existe usa 'localhost'
-                    host: configService.get('DB_HOST') || 'localhost',
-                    port: configService.get('DB_PORT') || 3306,
-                    username: configService.get('DB_USER') || 'root',
-                    password: configService.get('DB_PASSWORD') || 'Criticrew10',
-                    database: configService.get('DB_NAME') || 'despensaelmandadito',
-                    entities: [__dirname + '/**/*.entity{.ts,.js}'],
-                    synchronize: false,
-                }),
-            }),
-            mercaderia_module_1.MercaderiaModule,
-            clientes_module_1.ClientesModule,
-            cliente_mercaderia_module_1.ClienteMercaderiaModule,
-            caja_module_1.CajaModule,
         ],
-        controllers: [app_controller_1.AppController],
-        providers: [app_service_1.AppService],
+        controllers: [app_controller_1.AppController, router_controller_1.RouterController],
+        providers: [app_service_1.AppService, router_service_1.RouterService],
     })
 ], AppModule);

@@ -1,0 +1,36 @@
+# dependencies
+node_modules/
+
+# environment variables & secrets
+.env
+.env.*
+!.env.example
+
+# certificates & private keys (ARCA / SSL)
+*.key
+*.crt
+*.pem
+*.csr
+*.pfx
+*.p12
+
+# backups & local dumps
+*.sql
+*.sqlite
+*.sqlite3
+backups/
+
+# logs & runtime
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pids/
+*.pid
+*.seed
+*.pid.lock
+
+# os & editor
+.DS_Store
+Thumbs.db
