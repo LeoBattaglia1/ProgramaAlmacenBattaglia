@@ -55,8 +55,8 @@ let RouterController = class RouterController {
         return this.routerService.removeCliente(+id);
     }
     // --- CLIENTE_MERCADERIA ---
-    async createClienteMercaderia(clienteID, codigo, cantidad, fecha) {
-        return this.routerService.createClienteMercaderia(clienteID, codigo, cantidad, fecha);
+    async createClienteMercaderia(body) {
+        return this.routerService.createClienteMercaderia(body);
     }
     findAllClienteMercaderia() {
         return this.routerService.findAllClienteMercaderia();
@@ -75,7 +75,7 @@ let RouterController = class RouterController {
     }
     async eliminarTodosPorCliente(clienteID) {
         await this.routerService.removeAllByClienteID(+clienteID);
-        return { message: 'Todos los registros del cliente fueron eliminados' };
+        return { message: "Todos los registros del cliente fueron eliminados" };
     }
     async removeByClienteIDAndCodigo(clienteID, codigo) {
         await this.routerService.removeByClienteIDAndCodigo(+clienteID, codigo);
@@ -86,6 +86,19 @@ let RouterController = class RouterController {
     async contarPorCliente(clienteID) {
         const count = await this.routerService.contarRegistrosPorClienteID(+clienteID);
         return { count };
+    }
+    // --- CLIENTE_AJUSTES ---
+    async getAjustesPendientesCliente(clienteID) {
+        return this.routerService.getAjustesPendientesCliente(+clienteID);
+    }
+    async createClienteAjuste(body) {
+        return this.routerService.createClienteAjuste(body);
+    }
+    async aplicarTodosAjustesClientePut(clienteID) {
+        return this.routerService.aplicarTodosAjustesCliente(+clienteID);
+    }
+    async aplicarTodosAjustesClientePatch(clienteID) {
+        return this.routerService.aplicarTodosAjustesCliente(+clienteID);
     }
     // --- CAJA ---
     async createCaja(body) {
@@ -119,212 +132,237 @@ let RouterController = class RouterController {
 };
 exports.RouterController = RouterController;
 __decorate([
-    (0, common_1.Post)('mercaderia'),
+    (0, common_1.Post)("mercaderia"),
     __param(0, (0, common_1.Body)()),
     __metadata("design:type", Function),
     __metadata("design:paramtypes", [Object]),
     __metadata("design:returntype", Promise)
 ], RouterController.prototype, "createMercaderia", null);
 __decorate([
-    (0, common_1.Get)('mercaderia'),
-    __param(0, (0, common_1.Query)('Nombre_like')),
-    __param(1, (0, common_1.Query)('Nombre_ne')),
+    (0, common_1.Get)("mercaderia"),
+    __param(0, (0, common_1.Query)("Nombre_like")),
+    __param(1, (0, common_1.Query)("Nombre_ne")),
     __metadata("design:type", Function),
     __metadata("design:paramtypes", [String, Object]),
     __metadata("design:returntype", Promise)
 ], RouterController.prototype, "findAllMercaderia", null);
 __decorate([
-    (0, common_1.Get)('mercaderia/codigo/:codigo'),
-    __param(0, (0, common_1.Param)('codigo')),
+    (0, common_1.Get)("mercaderia/codigo/:codigo"),
+    __param(0, (0, common_1.Param)("codigo")),
     __metadata("design:type", Function),
     __metadata("design:paramtypes", [String]),
     __metadata("design:returntype", Promise)
 ], RouterController.prototype, "getMercaderiaByCodigo", null);
 __decorate([
-    (0, common_1.Put)('mercaderia/:id'),
-    __param(0, (0, common_1.Param)('id')),
+    (0, common_1.Put)("mercaderia/:id"),
+    __param(0, (0, common_1.Param)("id")),
     __param(1, (0, common_1.Body)()),
     __metadata("design:type", Function),
     __metadata("design:paramtypes", [String, Object]),
     __metadata("design:returntype", Promise)
 ], RouterController.prototype, "updateMercaderia", null);
 __decorate([
-    (0, common_1.Delete)('mercaderia/:id'),
-    __param(0, (0, common_1.Param)('id')),
+    (0, common_1.Delete)("mercaderia/:id"),
+    __param(0, (0, common_1.Param)("id")),
     __metadata("design:type", Function),
     __metadata("design:paramtypes", [String]),
     __metadata("design:returntype", Promise)
 ], RouterController.prototype, "removeMercaderia", null);
 __decorate([
-    (0, common_1.Post)('clientes'),
+    (0, common_1.Post)("clientes"),
     __param(0, (0, common_1.Body)()),
     __metadata("design:type", Function),
     __metadata("design:paramtypes", [Object]),
     __metadata("design:returntype", Promise)
 ], RouterController.prototype, "createCliente", null);
 __decorate([
-    (0, common_1.Get)('clientes'),
+    (0, common_1.Get)("clientes"),
     __metadata("design:type", Function),
     __metadata("design:paramtypes", []),
     __metadata("design:returntype", Promise)
 ], RouterController.prototype, "findAllClientes", null);
 __decorate([
-    (0, common_1.Get)('clientes/:id'),
-    __param(0, (0, common_1.Param)('id')),
+    (0, common_1.Get)("clientes/:id"),
+    __param(0, (0, common_1.Param)("id")),
     __metadata("design:type", Function),
     __metadata("design:paramtypes", [String]),
     __metadata("design:returntype", Promise)
 ], RouterController.prototype, "findClienteOne", null);
 __decorate([
-    (0, common_1.Put)('clientes/:id'),
-    __param(0, (0, common_1.Param)('id')),
+    (0, common_1.Put)("clientes/:id"),
+    __param(0, (0, common_1.Param)("id")),
     __param(1, (0, common_1.Body)()),
     __metadata("design:type", Function),
     __metadata("design:paramtypes", [String, Object]),
     __metadata("design:returntype", Promise)
 ], RouterController.prototype, "updateCliente", null);
 __decorate([
-    (0, common_1.Delete)('clientes/:id'),
-    __param(0, (0, common_1.Param)('id')),
+    (0, common_1.Delete)("clientes/:id"),
+    __param(0, (0, common_1.Param)("id")),
     __metadata("design:type", Function),
     __metadata("design:paramtypes", [String]),
     __metadata("design:returntype", Promise)
 ], RouterController.prototype, "removeCliente", null);
 __decorate([
-    (0, common_1.Post)('cliente_mercaderia'),
-    __param(0, (0, common_1.Body)('ClienteID')),
-    __param(1, (0, common_1.Body)('codigo')),
-    __param(2, (0, common_1.Body)('cantidad')),
-    __param(3, (0, common_1.Body)('fecha')),
+    (0, common_1.Post)("cliente_mercaderia"),
+    __param(0, (0, common_1.Body)()),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [Number, String, Number, Object]),
+    __metadata("design:paramtypes", [Object]),
     __metadata("design:returntype", Promise)
 ], RouterController.prototype, "createClienteMercaderia", null);
 __decorate([
-    (0, common_1.Get)('cliente_mercaderia'),
+    (0, common_1.Get)("cliente_mercaderia"),
     __metadata("design:type", Function),
     __metadata("design:paramtypes", []),
     __metadata("design:returntype", void 0)
 ], RouterController.prototype, "findAllClienteMercaderia", null);
 __decorate([
-    (0, common_1.Get)('cliente_mercaderia/mercaderias/:ClienteID'),
-    __param(0, (0, common_1.Param)('ClienteID')),
+    (0, common_1.Get)("cliente_mercaderia/mercaderias/:ClienteID"),
+    __param(0, (0, common_1.Param)("ClienteID")),
     __metadata("design:type", Function),
     __metadata("design:paramtypes", [String]),
     __metadata("design:returntype", Promise)
 ], RouterController.prototype, "getMercaderiasPorClienteID", null);
 __decorate([
-    (0, common_1.Get)('cliente_mercaderia/:clienteID/ids'),
-    __param(0, (0, common_1.Param)('clienteID')),
+    (0, common_1.Get)("cliente_mercaderia/:clienteID/ids"),
+    __param(0, (0, common_1.Param)("clienteID")),
     __metadata("design:type", Function),
     __metadata("design:paramtypes", [String]),
     __metadata("design:returntype", Promise)
 ], RouterController.prototype, "getIdsClienteMercaderia", null);
 __decorate([
-    (0, common_1.Get)('cliente_mercaderia/:clienteID/mercaderias/:codigo/ids'),
-    __param(0, (0, common_1.Param)('clienteID')),
-    __param(1, (0, common_1.Param)('codigo')),
+    (0, common_1.Get)("cliente_mercaderia/:clienteID/mercaderias/:codigo/ids"),
+    __param(0, (0, common_1.Param)("clienteID")),
+    __param(1, (0, common_1.Param)("codigo")),
     __metadata("design:type", Function),
     __metadata("design:paramtypes", [String, String]),
     __metadata("design:returntype", Promise)
 ], RouterController.prototype, "getIdsClienteMercaderiaPorClienteIDyCodigo", null);
 __decorate([
-    (0, common_1.Get)('cliente_mercaderia/:clienteID/mercaderias/:codigo/detalles'),
-    __param(0, (0, common_1.Param)('clienteID')),
-    __param(1, (0, common_1.Param)('codigo')),
+    (0, common_1.Get)("cliente_mercaderia/:clienteID/mercaderias/:codigo/detalles"),
+    __param(0, (0, common_1.Param)("clienteID")),
+    __param(1, (0, common_1.Param)("codigo")),
     __metadata("design:type", Function),
     __metadata("design:paramtypes", [String, String]),
     __metadata("design:returntype", Promise)
 ], RouterController.prototype, "getRegistrosPorClienteIDyCodigo", null);
 __decorate([
-    (0, common_1.Delete)('cliente_mercaderia/eliminar/:clienteID'),
-    __param(0, (0, common_1.Param)('clienteID')),
+    (0, common_1.Delete)("cliente_mercaderia/eliminar/:clienteID"),
+    __param(0, (0, common_1.Param)("clienteID")),
     __metadata("design:type", Function),
     __metadata("design:paramtypes", [String]),
     __metadata("design:returntype", Promise)
 ], RouterController.prototype, "eliminarTodosPorCliente", null);
 __decorate([
-    (0, common_1.Delete)('cliente_mercaderia/:clienteID/mercaderias/:codigo'),
-    __param(0, (0, common_1.Param)('clienteID')),
-    __param(1, (0, common_1.Param)('codigo')),
+    (0, common_1.Delete)("cliente_mercaderia/:clienteID/mercaderias/:codigo"),
+    __param(0, (0, common_1.Param)("clienteID")),
+    __param(1, (0, common_1.Param)("codigo")),
     __metadata("design:type", Function),
     __metadata("design:paramtypes", [String, String]),
     __metadata("design:returntype", Promise)
 ], RouterController.prototype, "removeByClienteIDAndCodigo", null);
 __decorate([
-    (0, common_1.Delete)('cliente_mercaderia/:id'),
-    __param(0, (0, common_1.Param)('id')),
+    (0, common_1.Delete)("cliente_mercaderia/:id"),
+    __param(0, (0, common_1.Param)("id")),
     __metadata("design:type", Function),
     __metadata("design:paramtypes", [String]),
     __metadata("design:returntype", Promise)
 ], RouterController.prototype, "removeClienteMercaderia", null);
 __decorate([
-    (0, common_1.Get)('cliente_mercaderia/count/:clienteID'),
-    __param(0, (0, common_1.Param)('clienteID')),
+    (0, common_1.Get)("cliente_mercaderia/count/:clienteID"),
+    __param(0, (0, common_1.Param)("clienteID")),
     __metadata("design:type", Function),
     __metadata("design:paramtypes", [String]),
     __metadata("design:returntype", Promise)
 ], RouterController.prototype, "contarPorCliente", null);
 __decorate([
-    (0, common_1.Post)('caja'),
+    (0, common_1.Get)("cliente_ajustes/:clienteID/pendiente"),
+    __param(0, (0, common_1.Param)("clienteID")),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String]),
+    __metadata("design:returntype", Promise)
+], RouterController.prototype, "getAjustesPendientesCliente", null);
+__decorate([
+    (0, common_1.Post)("cliente_ajustes"),
+    __param(0, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object]),
+    __metadata("design:returntype", Promise)
+], RouterController.prototype, "createClienteAjuste", null);
+__decorate([
+    (0, common_1.Put)("cliente_ajustes/:clienteID/aplicar-todos"),
+    __param(0, (0, common_1.Param)("clienteID")),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String]),
+    __metadata("design:returntype", Promise)
+], RouterController.prototype, "aplicarTodosAjustesClientePut", null);
+__decorate([
+    (0, common_1.Patch)("cliente_ajustes/:clienteID/aplicar-todos"),
+    __param(0, (0, common_1.Param)("clienteID")),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String]),
+    __metadata("design:returntype", Promise)
+], RouterController.prototype, "aplicarTodosAjustesClientePatch", null);
+__decorate([
+    (0, common_1.Post)("caja"),
     __param(0, (0, common_1.Body)()),
     __metadata("design:type", Function),
     __metadata("design:paramtypes", [Object]),
     __metadata("design:returntype", Promise)
 ], RouterController.prototype, "createCaja", null);
 __decorate([
-    (0, common_1.Get)('caja'),
+    (0, common_1.Get)("caja"),
     __metadata("design:type", Function),
     __metadata("design:paramtypes", []),
     __metadata("design:returntype", Promise)
 ], RouterController.prototype, "findAllCaja", null);
 __decorate([
-    (0, common_1.Get)('caja/id/:id'),
-    __param(0, (0, common_1.Param)('id')),
+    (0, common_1.Get)("caja/id/:id"),
+    __param(0, (0, common_1.Param)("id")),
     __metadata("design:type", Function),
     __metadata("design:paramtypes", [String]),
     __metadata("design:returntype", Promise)
 ], RouterController.prototype, "getCajaById", null);
 __decorate([
-    (0, common_1.Get)('caja/fecha/:fecha'),
-    __param(0, (0, common_1.Param)('fecha')),
+    (0, common_1.Get)("caja/fecha/:fecha"),
+    __param(0, (0, common_1.Param)("fecha")),
     __metadata("design:type", Function),
     __metadata("design:paramtypes", [String]),
     __metadata("design:returntype", Promise)
 ], RouterController.prototype, "getCajaByFecha", null);
 __decorate([
-    (0, common_1.Put)('caja/actualizar/efectivo/:fecha'),
-    __param(0, (0, common_1.Param)('fecha')),
+    (0, common_1.Put)("caja/actualizar/efectivo/:fecha"),
+    __param(0, (0, common_1.Param)("fecha")),
     __param(1, (0, common_1.Body)()),
     __metadata("design:type", Function),
     __metadata("design:paramtypes", [String, Object]),
     __metadata("design:returntype", Promise)
 ], RouterController.prototype, "actualizarEfectivo", null);
 __decorate([
-    (0, common_1.Put)('caja/actualizar/fiado/:fecha'),
-    __param(0, (0, common_1.Param)('fecha')),
+    (0, common_1.Put)("caja/actualizar/fiado/:fecha"),
+    __param(0, (0, common_1.Param)("fecha")),
     __param(1, (0, common_1.Body)()),
     __metadata("design:type", Function),
     __metadata("design:paramtypes", [String, Object]),
     __metadata("design:returntype", Promise)
 ], RouterController.prototype, "actualizarFiado", null);
 __decorate([
-    (0, common_1.Put)('caja/actualizar/cuentaDni/:fecha'),
-    __param(0, (0, common_1.Param)('fecha')),
+    (0, common_1.Put)("caja/actualizar/cuentaDni/:fecha"),
+    __param(0, (0, common_1.Param)("fecha")),
     __param(1, (0, common_1.Body)()),
     __metadata("design:type", Function),
     __metadata("design:paramtypes", [String, Object]),
     __metadata("design:returntype", Promise)
 ], RouterController.prototype, "actualizarCuentaDni", null);
 __decorate([
-    (0, common_1.Delete)('caja/:id'),
-    __param(0, (0, common_1.Param)('id')),
+    (0, common_1.Delete)("caja/:id"),
+    __param(0, (0, common_1.Param)("id")),
     __metadata("design:type", Function),
     __metadata("design:paramtypes", [String]),
     __metadata("design:returntype", Promise)
 ], RouterController.prototype, "removeCaja", null);
 __decorate([
-    (0, common_1.Post)('arca/facturar'),
+    (0, common_1.Post)("arca/facturar"),
     __param(0, (0, common_1.Body)()),
     __metadata("design:type", Function),
     __metadata("design:paramtypes", [Object]),

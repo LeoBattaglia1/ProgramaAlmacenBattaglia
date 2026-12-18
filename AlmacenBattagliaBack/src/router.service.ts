@@ -1,22 +1,35 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import * as mysql from "mysql2/promise";
+import { ArcaService } from "./arca/arca.service";
+
+export type ArcaEnv = "homo" | "prod";
 
 export interface FacturarVentaDto {
   total: number;
   medioPago?: string;
   fecha?: string;
+  clienteId?: number;
+  cajaId?: number;
+  ptoVta?: number;
+  cbteTipo?: number;
+  docTipo?: number;
+  docNro?: string | number;
+  importeNeto?: number;
+  importeIva?: number;
 }
 
 @Injectable()
 export class RouterService {
-  private readonly MODO_PRUEBA_SIN_ARCA = true;
-
-  constructor(private readonly configService: ConfigService) {}
+  constructor(
+    private readonly configService: ConfigService,
+    private readonly arcaService: ArcaService,
+  ) {}
 
   private async getConnection() {
     return mysql.createConnection({
@@ -24,7 +37,8 @@ export class RouterService {
       port: Number(this.configService.get<number>("DB_PORT") || 3306),
       user: this.configService.get<string>("DB_USER") || "root",
       password: this.configService.get<string>("DB_PASSWORD") || "Ayacucho10",
-      database: this.configService.get<string>("DB_NAME") || "cobrodigital",
+      database:
+        this.configService.get<string>("DB_NAME") || "despensaelmandadito",
     });
   }
 
@@ -41,6 +55,34 @@ export class RouterService {
       return fecha.toISOString().split("T")[0];
     }
     return String(fecha).split("T")[0];
+  }
+
+  private async registrarEventoArca(
+    conn: mysql.Connection,
+    params: {
+      comprobanteId: number | null;
+      env: ArcaEnv;
+      operacion: string;
+      nivel: "info" | "warn" | "error";
+      codigo?: string | null;
+      mensaje: string;
+      detalle?: unknown;
+    },
+  ): Promise<void> {
+    await conn.query(
+      `INSERT INTO arca_comprobante_eventos
+        (comprobante_id, env, operacion, nivel, codigo, mensaje, detalle_json)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [
+        params.comprobanteId,
+        params.env,
+        params.operacion,
+        params.nivel,
+        params.codigo || null,
+        params.mensaje,
+        params.detalle ? JSON.stringify(params.detalle) : null,
+      ],
+    );
   }
 
   // ==================== MERCADERIA ====================
@@ -170,23 +212,43 @@ export class RouterService {
   }
 
   // ==================== CLIENTES ====================
-  async createCliente(body: { Nombre: string; [key: string]: any }) {
+  async createCliente(body: {
+    Nombre: string;
+    Telefono?: string | null;
+    Direccion?: string | null;
+    [key: string]: any;
+  }) {
+    const nombre = String(body?.Nombre || "").trim();
+    if (!nombre) {
+      throw new BadRequestException("El nombre del cliente es obligatorio");
+    }
+
+    const telefono = String(body?.Telefono ?? "").trim();
+    const direccion = String(body?.Direccion ?? "").trim();
+
     const conn = await this.getConnection();
     try {
       const [existing]: any = await conn.query(
-        "SELECT ClienteID FROM clientes WHERE Nombre = ? LIMIT 1",
-        [body.Nombre],
+        "SELECT ClienteID FROM clientes WHERE LOWER(TRIM(Nombre)) = LOWER(?) LIMIT 1",
+        [nombre],
       );
       if (existing.length > 0) {
         throw new ConflictException(
-          `Ya existe un cliente con el nombre ${body.Nombre}`,
+          `Ya existe un cliente con el nombre ${nombre}`,
         );
       }
+
       const [res]: any = await conn.query(
-        "INSERT INTO clientes (Nombre) VALUES (?)",
-        [body.Nombre],
+        "INSERT INTO clientes (Nombre, Telefono, Direccion) VALUES (?, ?, ?)",
+        [nombre, telefono, direccion],
       );
-      return { ClienteID: res.insertId, Nombre: body.Nombre };
+
+      return {
+        ClienteID: res.insertId,
+        Nombre: nombre,
+        Telefono: telefono,
+        Direccion: direccion,
+      };
     } finally {
       await conn.end();
     }
@@ -220,7 +282,12 @@ export class RouterService {
 
   async updateCliente(
     id: number,
-    body: { Nombre?: string; [key: string]: any },
+    body: {
+      Nombre?: string;
+      Telefono?: string | null;
+      Direccion?: string | null;
+      [key: string]: any;
+    },
   ) {
     const conn = await this.getConnection();
     try {
@@ -231,11 +298,38 @@ export class RouterService {
       if (!rows || rows.length === 0) {
         throw new NotFoundException(`Cliente con ID ${id} no encontrado`);
       }
-      const nombre = body.Nombre ?? rows[0].Nombre;
-      await conn.query("UPDATE clientes SET Nombre = ? WHERE ClienteID = ?", [
-        nombre,
-        id,
-      ]);
+
+      const actual = rows[0];
+      const nombre =
+        body.Nombre !== undefined ? String(body.Nombre).trim() : actual.Nombre;
+      if (!nombre) {
+        throw new BadRequestException("El nombre del cliente es obligatorio");
+      }
+
+      const [dup]: any = await conn.query(
+        "SELECT ClienteID FROM clientes WHERE LOWER(TRIM(Nombre)) = LOWER(?) AND ClienteID <> ? LIMIT 1",
+        [nombre, id],
+      );
+      if (dup.length > 0) {
+        throw new ConflictException(
+          `Ya existe un cliente con el nombre ${nombre}`,
+        );
+      }
+
+      const telefono =
+        body.Telefono !== undefined
+          ? String(body.Telefono ?? "").trim()
+          : actual.Telefono;
+      const direccion =
+        body.Direccion !== undefined
+          ? String(body.Direccion ?? "").trim()
+          : actual.Direccion;
+
+      await conn.query(
+        "UPDATE clientes SET Nombre = ?, Telefono = ?, Direccion = ? WHERE ClienteID = ?",
+        [nombre, telefono, direccion, id],
+      );
+
       const [updated]: any = await conn.query(
         "SELECT * FROM clientes WHERE ClienteID = ? LIMIT 1",
         [id],
@@ -263,24 +357,55 @@ export class RouterService {
   }
 
   // ==================== CLIENTE_MERCADERIA ====================
-  async createClienteMercaderia(
-    clienteID: number,
-    codigo: string,
-    _cantidad: number,
-    fecha: Date | string,
-  ) {
+  async createClienteMercaderia(body: {
+    ClienteID: number;
+    codigo?: string | null;
+    cantidad: number;
+    fecha: Date | string;
+    esLibre?: boolean;
+    montoUnitario?: number;
+    conceptoLibre?: string;
+  }) {
     const conn = await this.getConnection();
     try {
-      const fechaStr = this.normalizarFecha(fecha || this.obtenerFechaHoy());
-      const [res]: any = await conn.query(
-        "INSERT INTO cliente_mercaderia (ClienteID, codigo, fecha) VALUES (?, ?, ?)",
-        [clienteID, codigo, fechaStr],
+      const fechaStr = this.normalizarFecha(
+        body.fecha || this.obtenerFechaHoy(),
       );
+      const cant = Number(body.cantidad ?? 1);
+      const esLibre = body.esLibre ? 1 : 0;
+      const codigo = esLibre ? null : body.codigo ?? null;
+      const montoUnitario =
+        esLibre && body.montoUnitario !== undefined
+          ? Number(body.montoUnitario)
+          : null;
+      const conceptoLibre = esLibre
+        ? body.conceptoLibre || `Importe sin código (${fechaStr})`
+        : null;
+
+      const [res]: any = await conn.query(
+        `INSERT INTO cliente_mercaderia
+          (ClienteID, codigo, cantidad, fecha, es_libre, monto_unitario, concepto_libre)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        [
+          body.ClienteID,
+          codigo,
+          cant,
+          fechaStr,
+          esLibre,
+          montoUnitario,
+          conceptoLibre,
+        ],
+      );
+
       return {
         id: res.insertId,
-        ClienteID: clienteID,
+        ClienteID: body.ClienteID,
         codigo,
+        cantidad: cant,
         fecha: fechaStr,
+        esLibre: Boolean(esLibre),
+        montoUnitario,
+        conceptoLibre,
       };
     } finally {
       await conn.end();
@@ -292,11 +417,21 @@ export class RouterService {
     try {
       const [rows]: any = await conn.query(
         `SELECT
-          COALESCE(m.Nombre, 'Sin nombre') AS Nombre,
-          COALESCE(m.Precio, 0) AS precio,
+          cm.id AS id,
+          CASE
+            WHEN COALESCE(cm.es_libre, 0) = 1
+              THEN COALESCE(cm.concepto_libre, 'Importe sin código')
+            ELSE COALESCE(m.Nombre, 'Sin nombre')
+          END AS Nombre,
+          CASE
+            WHEN COALESCE(cm.es_libre, 0) = 1
+              THEN COALESCE(cm.monto_unitario, 0)
+            ELSE COALESCE(m.Precio, 0)
+          END AS precio,
           cm.fecha AS fecha,
-          1 AS cantidad,
-          COALESCE(m.codigo, cm.codigo, '') AS codigo
+          COALESCE(cm.cantidad, 1) AS cantidad,
+          COALESCE(cm.codigo, m.codigo, '') AS codigo,
+          COALESCE(cm.es_libre, 0) AS esLibre
          FROM cliente_mercaderia cm
          LEFT JOIN mercaderia m ON m.codigo = cm.codigo
          WHERE cm.ClienteID = ?`,
@@ -315,12 +450,12 @@ export class RouterService {
     const conn = await this.getConnection();
     try {
       const [rows]: any = await conn.query(
-        "SELECT id FROM cliente_mercaderia WHERE ClienteID = ? AND codigo = ?",
+        "SELECT id, COALESCE(cantidad, 1) AS cantidad FROM cliente_mercaderia WHERE ClienteID = ? AND codigo = ?",
         [clienteID, codigo],
       );
       return rows.map((r: any) => ({
         id: Number(r.id),
-        cantidad: 1,
+        cantidad: Number(r.cantidad || 1),
       }));
     } finally {
       await conn.end();
@@ -430,6 +565,130 @@ export class RouterService {
     }
   }
 
+  // ==================== CLIENTE_AJUSTES ====================
+  async getAjustesPendientesCliente(clienteID: number) {
+    const conn = await this.getConnection();
+    try {
+      const [rows]: any = await conn.query(
+        `SELECT
+          id,
+          ClienteID,
+          fecha,
+          tipo,
+          monto,
+          estado,
+          observacion,
+          arca_comprobante_id,
+          created_at
+         FROM cliente_ajustes
+         WHERE ClienteID = ? AND estado = 'pendiente'
+         ORDER BY fecha ASC, id ASC`,
+        [clienteID],
+      );
+      return rows;
+    } finally {
+      await conn.end();
+    }
+  }
+
+  async createClienteAjuste(body: {
+    clienteId?: number;
+    ClienteID?: number;
+    tipo?:
+      | "credito_pendiente"
+      | "pago_a_cuenta"
+      | "ajuste"
+      | "recargo"
+      | "descuento";
+    monto: number;
+    motivo?: string;
+    observacion?: string;
+    fecha?: string;
+    arcaComprobanteId?: number | null;
+  }) {
+    const clienteId = Number(body.clienteId ?? body.ClienteID);
+    if (!clienteId) {
+      throw new BadRequestException("clienteId es obligatorio");
+    }
+
+    const monto = Number(body.monto);
+    if (!Number.isFinite(monto) || monto <= 0) {
+      throw new BadRequestException("monto debe ser mayor a 0");
+    }
+
+    const tipoMap: Record<
+      string,
+      "credito_pendiente" | "pago_a_cuenta" | "ajuste"
+    > = {
+      credito_pendiente: "credito_pendiente",
+      pago_a_cuenta: "pago_a_cuenta",
+      ajuste: "ajuste",
+      descuento: "pago_a_cuenta",
+      recargo: "ajuste",
+    };
+    const tipo = tipoMap[body.tipo || "ajuste"];
+    if (!tipo) {
+      throw new BadRequestException("tipo de ajuste no válido");
+    }
+
+    const observacion = body.observacion ?? body.motivo ?? null;
+    const arcaComprobanteId =
+      body.arcaComprobanteId !== undefined ? body.arcaComprobanteId : null;
+
+    const conn = await this.getConnection();
+    try {
+      const [cli]: any = await conn.query(
+        "SELECT ClienteID FROM clientes WHERE ClienteID = ? LIMIT 1",
+        [clienteId],
+      );
+      if (!cli?.length) {
+        throw new NotFoundException(`Cliente ${clienteId} no encontrado`);
+      }
+
+      const fechaStr = this.normalizarFecha(
+        body.fecha || this.obtenerFechaHoy(),
+      );
+      const [res]: any = await conn.query(
+        `INSERT INTO cliente_ajustes
+          (ClienteID, fecha, tipo, monto, estado, observacion, arca_comprobante_id)
+         VALUES (?, ?, ?, ?, 'pendiente', ?, ?)`,
+        [clienteId, fechaStr, tipo, monto, observacion, arcaComprobanteId],
+      );
+
+      return {
+        id: res.insertId,
+        ClienteID: clienteId,
+        fecha: fechaStr,
+        tipo,
+        monto,
+        estado: "pendiente",
+        observacion,
+        arca_comprobante_id: arcaComprobanteId,
+      };
+    } finally {
+      await conn.end();
+    }
+  }
+
+  async aplicarTodosAjustesCliente(clienteID: number) {
+    const conn = await this.getConnection();
+    try {
+      const [res]: any = await conn.query(
+        `UPDATE cliente_ajustes
+         SET estado = 'aplicado'
+         WHERE ClienteID = ? AND estado = 'pendiente'`,
+        [clienteID],
+      );
+      return {
+        ok: true,
+        clienteId: clienteID,
+        actualizados: Number(res.affectedRows || 0),
+      };
+    } finally {
+      await conn.end();
+    }
+  }
+
   // ==================== CAJA ====================
   async createCaja(body: {
     fecha: string;
@@ -445,7 +704,7 @@ export class RouterService {
         [fechaStr],
       );
       if (existing.length > 0) {
-        throw new NotFoundException(
+        throw new ConflictException(
           "Ya existe una entrada en la caja para la fecha actual.",
         );
       }
@@ -582,7 +841,7 @@ export class RouterService {
   // ==================== ARCA ====================
   async facturarVenta(dto: FacturarVentaDto) {
     const importeTotal = Number(dto.total);
-    if (!importeTotal || importeTotal <= 0) {
+    if (!Number.isFinite(importeTotal) || importeTotal <= 0) {
       return { ok: false, error: "El importe de la venta debe ser mayor a 0." };
     }
 
@@ -590,64 +849,226 @@ export class RouterService {
       ? this.normalizarFecha(dto.fecha)
       : this.obtenerFechaHoy();
     const medioPago = dto.medioPago || "cuentaDni";
+    const env = (this.configService.get<string>("ARCA_ENV") ||
+      "homo") as ArcaEnv;
+    const cuitEnv =
+      this.configService.get<string>("ARCA_CUIT") || "20285630038";
+    const mockMode =
+      String(this.configService.get<string>("ARCA_MOCK") || "false") === "true";
 
     const conn = await this.getConnection();
+
     try {
-      const [rowsConfig]: any = await conn.query(
-        "SELECT * FROM configuracion_arca ORDER BY id ASC LIMIT 1",
+      const [cfgRows]: any = await conn.query(
+        `SELECT * FROM arca_config
+         WHERE cuit = ? AND env = ? AND activo = 1
+         ORDER BY id ASC LIMIT 1`,
+        [cuitEnv, env],
       );
-      const config = rowsConfig?.[0] || null;
+      const cfg = cfgRows?.[0] || null;
 
-      const condicionIva = config?.condicion_iva || "MONOTRIBUTO";
-      const puntoVenta = Number(config?.punto_venta || 1);
-      const tipoComprobante = condicionIva === "MONOTRIBUTO" ? 11 : 6;
-
-      const importeNeto = importeTotal;
-      const importeIva = 0;
-
-      const [insertRes]: any = await conn.query(
-        `INSERT INTO comprobantes_arca
-          (fecha, medio_pago, punto_venta, tipo_comprobante, importe_total, importe_neto, importe_iva, estado)
-         VALUES (?, ?, ?, ?, ?, ?, ?, 'pendiente')`,
-        [
-          fecha,
-          medioPago,
-          puntoVenta,
-          tipoComprobante,
-          importeTotal,
-          importeNeto,
-          importeIva,
-        ],
+      const ptoVta = Number(
+        dto.ptoVta ??
+          cfg?.pto_vta ??
+          this.configService.get<number>("ARCA_PTO_VTA") ??
+          6,
+      );
+      const cbteTipo = Number(
+        dto.cbteTipo ??
+          cfg?.cbte_tipo_default ??
+          this.configService.get<number>("ARCA_TIPO_CBTE") ??
+          6,
       );
 
-      const comprobanteId = insertRes.insertId;
-
-      if (this.MODO_PRUEBA_SIN_ARCA) {
-        const caeSimulado = String(Date.now()).slice(0, 14).padEnd(14, "0");
-        const numeroSimulado = comprobanteId;
-
-        await conn.query(
-          `UPDATE comprobantes_arca
-           SET numero_comprobante = ?, cae = ?, vencimiento_cae = ?, estado = 'aprobado', mensaje_arca = 'Simulado en modo prueba'
-           WHERE id = ?`,
-          [numeroSimulado, caeSimulado, fecha, comprobanteId],
+      let clienteId: number | null =
+        dto.clienteId !== undefined ? Number(dto.clienteId) : null;
+      if (clienteId !== null) {
+        const [cli]: any = await conn.query(
+          "SELECT ClienteID FROM clientes WHERE ClienteID = ? LIMIT 1",
+          [clienteId],
         );
+        if (!cli?.length) {
+          throw new NotFoundException(`Cliente ${clienteId} no encontrado`);
+        }
+      }
+
+      let cajaId: number | null =
+        dto.cajaId !== undefined ? Number(dto.cajaId) : null;
+      if (cajaId !== null) {
+        const [caj]: any = await conn.query(
+          "SELECT id FROM caja WHERE id = ? LIMIT 1",
+          [cajaId],
+        );
+        if (!caj?.length) {
+          throw new NotFoundException(`Caja ${cajaId} no encontrada`);
+        }
+      }
+
+      const impNeto =
+        dto.importeNeto !== undefined
+          ? Number(dto.importeNeto)
+          : cbteTipo === 11
+            ? importeTotal
+            : Number((importeTotal / 1.21).toFixed(2));
+      const impIva =
+        dto.importeIva !== undefined
+          ? Number(dto.importeIva)
+          : cbteTipo === 11
+            ? 0
+            : Number((importeTotal - impNeto).toFixed(2));
+
+      const docTipo = Number(dto.docTipo ?? 99);
+      const docNro = Number(dto.docNro ?? 0) || 0;
+
+      if (mockMode) {
+        const caeSimulado = String(Date.now()).slice(0, 14).padEnd(14, "0");
+        await conn.beginTransaction();
+        const [insertRes]: any = await conn.query(
+          `INSERT INTO arca_comprobantes
+            (cliente_id, caja_id, env, cuit, pto_vta, cbte_tipo, cbte_nro,
+             concepto, doc_tipo, doc_nro, cbte_fch, imp_total, imp_neto, imp_iva,
+             cae, cae_fch_vto, resultado, estado, request_json, response_json)
+           VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, 'A', 'aprobado', ?, ?)`,
+          [
+            clienteId,
+            cajaId,
+            env,
+            cuitEnv,
+            ptoVta,
+            cbteTipo,
+            Date.now() % 100000000,
+            docTipo,
+            docNro,
+            fecha,
+            importeTotal,
+            impNeto,
+            impIva,
+            caeSimulado,
+            fecha,
+            JSON.stringify({ dto, medioPago }),
+            JSON.stringify({ modoPrueba: true }),
+          ],
+        );
+        await conn.commit();
 
         return {
           ok: true,
           modoPrueba: true,
-          comprobanteId,
-          numeroComprobante: numeroSimulado,
+          comprobanteId: insertRes.insertId,
           cae: caeSimulado,
         };
       }
 
-      return {
-        ok: false,
+      const resultadoArca: any = await this.arcaService.emitirComprobante({
+        ptoVta,
+        cbteTipo,
+        concepto: 1,
+        docTipo,
+        docNro,
+        cbteFch: fecha,
+        impTotal: importeTotal,
+        impNeto,
+        impIva,
+      } as any);
+
+      const resultadoCod = String(resultadoArca?.resultado || "");
+      const cae = resultadoArca?.cae ? String(resultadoArca.cae) : null;
+      const caeVto = resultadoArca?.caeVto
+        ? String(resultadoArca.caeVto)
+        : null;
+      const cbteNro = Number(resultadoArca?.nroComprobante || 0);
+      const ok =
+        Boolean(resultadoArca?.ok) || (resultadoCod === "A" && Boolean(cae));
+
+      const rawObs = resultadoArca?.observaciones;
+      const observaciones = Array.isArray(rawObs)
+        ? rawObs
+        : rawObs
+          ? [rawObs]
+          : [];
+
+      const rawErr = resultadoArca?.errores;
+      const errores = Array.isArray(rawErr) ? rawErr : rawErr ? [rawErr] : [];
+
+      const primerError = errores[0] || observaciones[0] || null;
+      const mensajeError =
+        resultadoArca?.error ||
+        primerError?.Msg ||
+        primerError?.msg ||
+        "Comprobante rechazado por ARCA";
+
+      if (!ok || !cae || !cbteNro) {
+        return {
+          ok: false,
+          env,
+          ptoVta: Number(resultadoArca?.ptoVta ?? ptoVta),
+          cbteTipo: Number(resultadoArca?.cbteTipo ?? cbteTipo),
+          numeroComprobante: cbteNro,
+          observaciones,
+          errores,
+          error: mensajeError,
+        };
+      }
+
+      await conn.beginTransaction();
+      const [insertRes]: any = await conn.query(
+        `INSERT INTO arca_comprobantes
+          (cliente_id, caja_id, env, cuit, pto_vta, cbte_tipo, cbte_nro,
+           concepto, doc_tipo, doc_nro, cbte_fch, imp_total, imp_neto, imp_iva,
+           cae, cae_fch_vto, resultado, estado, request_json, response_json)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, 'A', 'aprobado', ?, ?)`,
+        [
+          clienteId,
+          cajaId,
+          env,
+          cuitEnv,
+          ptoVta,
+          cbteTipo,
+          cbteNro,
+          docTipo,
+          docNro,
+          fecha,
+          importeTotal,
+          impNeto,
+          impIva,
+          cae,
+          caeVto,
+          JSON.stringify(resultadoArca?.requestPayload ?? { dto, medioPago }),
+          JSON.stringify(resultadoArca ?? {}),
+        ],
+      );
+      const comprobanteId = insertRes.insertId;
+
+      await this.registrarEventoArca(conn, {
         comprobanteId,
-        error: "Conexión real a ARCA pendiente de configurar.",
+        env,
+        operacion: "FECAESolicitar",
+        nivel: "info",
+        codigo: resultadoCod || "A",
+        mensaje: `CAE ${cae} otorgado para cbte ${cbteNro}`,
+        detalle: { errores, observaciones },
+      });
+      await conn.commit();
+
+      return {
+        ok: true,
+        env,
+        comprobanteId,
+        ptoVta: Number(resultadoArca?.ptoVta ?? ptoVta),
+        cbteTipo: Number(resultadoArca?.cbteTipo ?? cbteTipo),
+        numeroComprobante: cbteNro,
+        cae,
+        vencimientoCae: caeVto,
+        observaciones,
+        errores,
+        error: null,
       };
     } catch (error: any) {
+      try {
+        await conn.rollback();
+      } catch {
+        // ignorar si no había transacción activa
+      }
       return {
         ok: false,
         error: error?.message || "Error al procesar comprobante en ARCA.",

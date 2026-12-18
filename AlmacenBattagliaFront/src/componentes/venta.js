@@ -1,9 +1,5 @@
 import React, { useState, useEffect } from "react";
-import {
-  obtenerFechaActual,
-  procesarCaja,
-  actualizarStockDespuesVenta,
-} from "./funciones";
+import { obtenerFechaActual, procesarCaja } from "./funciones";
 
 const ESTILOS_VENTAS = `
   * {
@@ -405,6 +401,13 @@ const ESTILOS_VENTAS = `
   }
 `;
 
+const redondear2 = (n) => Number(Number(n || 0).toFixed(2));
+
+const esItemLibre = (producto) =>
+  Boolean(producto?.esLibre) ||
+  producto?.Nombre === "-" ||
+  String(producto?.codigo || "").startsWith("LIBRE-");
+
 const Ventas = ({ handleBackInicio }) => {
   const [busquedaCodigo, setBusquedaCodigo] = useState("");
   const [busquedaNombre, setBusquedaNombre] = useState("");
@@ -419,6 +422,7 @@ const Ventas = ({ handleBackInicio }) => {
   const [clienteSeleccionadoId, setClienteSeleccionadoId] = useState(null);
   const [facturandoArca, setFacturandoArca] = useState(false);
   const [estadoArca, setEstadoArca] = useState(null);
+  const [guardandoCuenta, setGuardandoCuenta] = useState(false);
 
   useEffect(() => {
     const styleId = "estilos-ventas-unificado";
@@ -437,7 +441,7 @@ const Ventas = ({ handleBackInicio }) => {
           const response = await fetch("http://localhost:3000/clientes");
           if (response.ok) {
             const data = await response.json();
-            setClientes(data);
+            setClientes(Array.isArray(data) ? data : []);
           } else {
             console.error("Error al obtener clientes:", response.status);
           }
@@ -456,13 +460,13 @@ const Ventas = ({ handleBackInicio }) => {
     const fetchData = async () => {
       try {
         const response = await fetch(
-          `http://localhost:3000/mercaderia/codigo/${busquedaCodigo}`,
+          `http://localhost:3000/mercaderia/codigo/${encodeURIComponent(busquedaCodigo.trim())}`,
         );
         if (response.ok) {
           const producto = await response.json();
-          handleAgregarProducto({ ...producto, cantidad: 1 });
+          handleAgregarProducto({ ...producto, cantidad: 1, esLibre: false });
           setBusquedaCodigo("");
-        } else {
+        } else if (response.status !== 404) {
           console.error(
             `Error de red: ${response.status} - ${response.statusText}`,
           );
@@ -483,10 +487,14 @@ const Ventas = ({ handleBackInicio }) => {
         const response = await fetch("http://localhost:3000/mercaderia");
         if (response.ok) {
           const productos = await response.json();
-          const productosFiltrados = productos.filter(
+          const productosFiltrados = (
+            Array.isArray(productos) ? productos : []
+          ).filter(
             (producto) =>
               producto.Nombre !== "-" &&
-              producto.Nombre !== "Resto de un pago realizado",
+              !String(producto.Nombre || "").startsWith("Resto de un pago") &&
+              !String(producto.Nombre || "").startsWith("Resto del pago") &&
+              !String(producto.codigo || "").startsWith("LIBRE-"),
           );
           setTodosLosProductos(productosFiltrados);
         } else {
@@ -504,13 +512,11 @@ const Ventas = ({ handleBackInicio }) => {
 
   useEffect(() => {
     if (mostrarSugerencias) {
+      const q = busquedaNombre.trim().toLowerCase();
       const sugerencias = todosLosProductos
         .filter(
           (producto) =>
-            producto.Nombre &&
-            producto.Nombre.toLowerCase().includes(
-              busquedaNombre.toLowerCase(),
-            ),
+            producto.Nombre && producto.Nombre.toLowerCase().includes(q),
         )
         .map((producto) => producto.Nombre);
 
@@ -521,27 +527,41 @@ const Ventas = ({ handleBackInicio }) => {
   }, [busquedaNombre, todosLosProductos, mostrarSugerencias]);
 
   const handleAgregarProducto = (productoNuevo) => {
-    const cantidadNueva = productoNuevo.cantidad || 1;
+    const cantidadNueva = parseFloat(productoNuevo.cantidad) || 1;
+    const libre = esItemLibre(productoNuevo);
 
     setProductosSeleccionados((prevProductos) => {
-      const indexExistente = prevProductos.findIndex(
-        (p) => p.codigo === productoNuevo.codigo,
-      );
+      if (!libre) {
+        const indexExistente = prevProductos.findIndex(
+          (p) => !esItemLibre(p) && p.codigo === productoNuevo.codigo,
+        );
 
-      if (indexExistente !== -1) {
-        const productosActualizados = [...prevProductos];
-        const cantidadExistente =
-          parseFloat(productosActualizados[indexExistente].cantidad) || 1;
+        if (indexExistente !== -1) {
+          const productosActualizados = [...prevProductos];
+          const cantidadExistente =
+            parseFloat(productosActualizados[indexExistente].cantidad) || 1;
 
-        productosActualizados[indexExistente] = {
-          ...productosActualizados[indexExistente],
-          cantidad: cantidadExistente + cantidadNueva,
-        };
+          productosActualizados[indexExistente] = {
+            ...productosActualizados[indexExistente],
+            cantidad: redondear2(cantidadExistente + cantidadNueva),
+          };
 
-        return productosActualizados;
-      } else {
-        return [productoNuevo, ...prevProductos];
+          return productosActualizados;
+        }
       }
+
+      const itemNormalizado = {
+        ...productoNuevo,
+        codigo: libre
+          ? `LIBRE-${Date.now()}-${Math.floor(Math.random() * 1000)}`
+          : productoNuevo.codigo,
+        Nombre: libre ? "-" : productoNuevo.Nombre,
+        Precio: redondear2(productoNuevo.Precio),
+        cantidad: cantidadNueva,
+        esLibre: libre,
+      };
+
+      return [itemNormalizado, ...prevProductos];
     });
   };
 
@@ -550,16 +570,18 @@ const Ventas = ({ handleBackInicio }) => {
   };
 
   const handleKeyPress = (e) => {
-    if (e.key === "Enter" && !isNaN(parseFloat(precioIngresado))) {
-      const nuevoProducto = {
-        codigo: precioIngresado.toString() + "000000",
-        Nombre: "-",
-        Precio: parseFloat(precioIngresado),
-        cantidad: 1,
-      };
-
-      handleAgregarProducto(nuevoProducto);
-      setPrecioIngresado("");
+    if (e.key === "Enter") {
+      const monto = parseFloat(String(precioIngresado).replace(",", "."));
+      if (!Number.isNaN(monto) && monto > 0) {
+        handleAgregarProducto({
+          codigo: `LIBRE-${Date.now()}`,
+          Nombre: "-",
+          Precio: redondear2(monto),
+          cantidad: 1,
+          esLibre: true,
+        });
+        setPrecioIngresado("");
+      }
     }
   };
 
@@ -573,30 +595,12 @@ const Ventas = ({ handleBackInicio }) => {
   };
 
   const handleClickSugerencia = async (nombre) => {
-    try {
-      const response = await fetch(
-        `http://localhost:3000/mercaderia/?Nombre_like=${nombre}&Nombre_ne=Resto%20de%20un%20pago%20realizado&Nombre_ne=-`,
-      );
-
-      if (response.ok) {
-        const productos = await response.json();
-        const producto = productos.find((p) => p.Nombre === nombre);
-
-        if (producto) {
-          handleAgregarProducto({ ...producto, cantidad: 1 });
-          setBusquedaNombre("");
-          setSugerenciasNombres([]);
-          setMostrarSugerencias(false);
-        } else {
-          console.error("Producto no encontrado para el nombre:", nombre);
-        }
-      } else {
-        console.error(
-          `Error al obtener la lista de productos. Código de respuesta: ${response.status}`,
-        );
-      }
-    } catch (error) {
-      console.error("Error al realizar la solicitud:", error.message);
+    const productoLocal = todosLosProductos.find((p) => p.Nombre === nombre);
+    if (productoLocal) {
+      handleAgregarProducto({ ...productoLocal, cantidad: 1, esLibre: false });
+      setBusquedaNombre("");
+      setSugerenciasNombres([]);
+      setMostrarSugerencias(false);
     }
   };
 
@@ -607,24 +611,27 @@ const Ventas = ({ handleBackInicio }) => {
   };
 
   const handleRemoveProducto = (index) => {
-    const nuevosProductos = [...productosSeleccionados];
-    nuevosProductos.splice(index, 1);
-    setProductosSeleccionados(nuevosProductos);
+    setProductosSeleccionados((prev) => prev.filter((_, i) => i !== index));
   };
 
   const calcularTotal = () => {
-    const total = productosSeleccionados.reduce((total, producto) => {
+    const total = productosSeleccionados.reduce((acc, producto) => {
       const cantidad = parseFloat(producto.cantidad) || 1;
-      return total + cantidad * parseFloat(producto.Precio);
+      return acc + cantidad * (parseFloat(producto.Precio) || 0);
     }, 0);
-    return parseFloat(total.toFixed(2));
+    return redondear2(total);
   };
 
   const handleCantidadChange = (e, index) => {
     const valor = e.target.value;
-    const nuevosProductos = [...productosSeleccionados];
-    nuevosProductos[index].cantidad = valor === "" ? "" : parseFloat(valor);
-    setProductosSeleccionados(nuevosProductos);
+    setProductosSeleccionados((prev) => {
+      const copia = [...prev];
+      copia[index] = {
+        ...copia[index],
+        cantidad: valor === "" ? "" : parseFloat(valor),
+      };
+      return copia;
+    });
   };
 
   const handleClienteSeleccionado = (id) => {
@@ -636,16 +643,11 @@ const Ventas = ({ handleBackInicio }) => {
     if (totalVenta <= 0 || facturandoArca) return;
 
     const fechaVenta = obtenerFechaActual();
-    const itemsParaLimpiar = [...productosSeleccionados];
 
     setFacturandoArca(true);
     setEstadoArca(null);
 
     try {
-      await procesarCaja("cuentaDni", totalVenta, obtenerFechaActual);
-      await actualizarStockDespuesVenta(itemsParaLimpiar);
-      setProductosSeleccionados([]);
-
       const response = await fetch("http://localhost:3000/arca/facturar", {
         method: "POST",
         headers: {
@@ -661,6 +663,9 @@ const Ventas = ({ handleBackInicio }) => {
       const data = await response.json();
 
       if (response.ok && data?.ok) {
+        await procesarCaja("cuentaDni", totalVenta, obtenerFechaActual);
+        setProductosSeleccionados([]);
+
         setEstadoArca({
           tipo: "ok",
           mensaje: data.modoPrueba
@@ -672,15 +677,15 @@ const Ventas = ({ handleBackInicio }) => {
           tipo: "error",
           mensaje:
             data?.error ||
-            "Venta guardada en caja/stock, pero hubo un problema al registrar en ARCA.",
+            "ARCA rechazó o no confirmó el comprobante. No se limpió el carrito para reintentar.",
         });
       }
     } catch (error) {
-      console.error("Error en Pago virtual / ARCA:", error);
+      console.error("Error en Pago Virtual (ARCA):", error);
       setEstadoArca({
         tipo: "error",
         mensaje:
-          "Venta procesada, sin respuesta del servicio ARCA en localhost:3000.",
+          "Sin respuesta del servicio ARCA en localhost:3000. Reintentá o cobrá en efectivo.",
       });
     } finally {
       setFacturandoArca(false);
@@ -688,79 +693,74 @@ const Ventas = ({ handleBackInicio }) => {
   };
 
   const handleGuardarClick = async () => {
-    if (clienteSeleccionadoId !== null && productosSeleccionados.length > 0) {
-      try {
-        const fechaHoy = obtenerFechaActual();
+    if (
+      clienteSeleccionadoId === null ||
+      productosSeleccionados.length === 0 ||
+      guardandoCuenta
+    ) {
+      return;
+    }
 
-        const mercaderiaResponse = await fetch(
-          "http://localhost:3000/mercaderia",
-        );
-        const productosExistentes = await mercaderiaResponse.json();
-        const codigosRegistrados = productosExistentes.map((p) => p.codigo);
+    setGuardandoCuenta(true);
+    try {
+      const fechaHoy = obtenerFechaActual();
 
-        for (const producto of productosSeleccionados) {
-          const cantidad = producto.cantidad || 1;
+      for (const producto of productosSeleccionados) {
+        const cantidad = parseFloat(producto.cantidad) || 1;
+        const libre = esItemLibre(producto);
+        const montoUnitario = redondear2(producto.Precio);
 
-          if (producto.Nombre === "-") {
-            const codigoGenerado = `${producto.Precio}000000`;
-
-            if (!codigosRegistrados.includes(codigoGenerado)) {
-              await fetch("http://localhost:3000/mercaderia", {
-                method: "POST",
-                headers: {
-                  "Content-Type": "application/json",
-                },
-                body: JSON.stringify({
-                  codigo: codigoGenerado,
-                  Nombre: "-",
-                  Precio: producto.Precio,
-                }),
-              });
-
-              codigosRegistrados.push(codigoGenerado);
-            }
-          }
-
-          const codigoClienteMercaderia =
-            producto.Nombre === "-"
-              ? `${producto.Precio}000000`
-              : producto.codigo;
-
-          await fetch("http://localhost:3000/cliente_mercaderia", {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-            },
-            body: JSON.stringify({
+        const body = libre
+          ? {
               ClienteID: clienteSeleccionadoId,
-              codigo: codigoClienteMercaderia,
+              codigo: null,
               fecha: fechaHoy,
-              cantidad: cantidad,
-            }),
-          });
-        }
-        await procesarCaja("fiado", calcularTotal(), obtenerFechaActual);
-        await actualizarStockDespuesVenta(productosSeleccionados);
+              cantidad,
+              esLibre: true,
+              montoUnitario,
+              conceptoLibre: `Importe sin código (${fechaHoy})`,
+            }
+          : {
+              ClienteID: clienteSeleccionadoId,
+              codigo: producto.codigo,
+              fecha: fechaHoy,
+              cantidad,
+              esLibre: false,
+            };
 
-        setProductosSeleccionados([]);
-        setMostrarClientes(false);
-        setClienteSeleccionadoId(null);
-        setBusquedaCliente("");
-      } catch (error) {
-        console.error("Error al guardar datos:", error.message);
+        const res = await fetch("http://localhost:3000/cliente_mercaderia", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(body),
+        });
+
+        if (!res.ok) {
+          throw new Error(`Error al guardar ítem en cuenta (${res.status})`);
+        }
       }
-    } else {
-      console.warn("Ningún cliente seleccionado o productos para guardar.");
+
+      await procesarCaja("fiado", calcularTotal(), obtenerFechaActual);
+
+      setProductosSeleccionados([]);
+      setMostrarClientes(false);
+      setClienteSeleccionadoId(null);
+      setBusquedaCliente("");
+    } catch (error) {
+      console.error("Error al guardar datos:", error.message);
+    } finally {
+      setGuardandoCuenta(false);
     }
   };
 
-  const totalUnidades = productosSeleccionados.reduce((total, prod) => {
-    const cant = parseFloat(prod.cantidad);
-    if (Number.isInteger(cant)) {
-      return total + Math.abs(cant);
-    }
-    return total + 1;
-  }, 0);
+  const totalUnidades = redondear2(
+    productosSeleccionados.reduce((total, prod) => {
+      const cant = parseFloat(prod.cantidad);
+      if (Number.isNaN(cant) || cant <= 0) return total + 1;
+      return total + cant;
+    }, 0),
+  );
 
   const clientesFiltrados = [...clientes]
     .filter((cliente) =>
@@ -800,7 +800,7 @@ const Ventas = ({ handleBackInicio }) => {
             placeholder="Ingresar precio (Enter)"
             value={precioIngresado}
             onChange={(e) => setPrecioIngresado(e.target.value)}
-            onKeyPress={handleKeyPress}
+            onKeyDown={handleKeyPress}
           />
         </div>
 
@@ -816,19 +816,14 @@ const Ventas = ({ handleBackInicio }) => {
 
           {sugerenciasNombres.length > 0 && (
             <ul className="sugerencias-nombres">
-              {sugerenciasNombres
-                .filter(
-                  (nombre) =>
-                    !nombre.startsWith("Resto del pago") && nombre !== "-",
-                )
-                .map((nombre, index) => (
-                  <li
-                    key={index}
-                    onMouseDown={() => handleClickSugerencia(nombre)}
-                  >
-                    {nombre}
-                  </li>
-                ))}
+              {sugerenciasNombres.map((nombre, index) => (
+                <li
+                  key={`${nombre}-${index}`}
+                  onMouseDown={() => handleClickSugerencia(nombre)}
+                >
+                  {nombre}
+                </li>
+              ))}
             </ul>
           )}
         </div>
@@ -853,11 +848,12 @@ const Ventas = ({ handleBackInicio }) => {
             <tbody>
               {productosSeleccionados.map((producto, index) => {
                 const cantidad = parseFloat(producto.cantidad) || 1;
-                const total =
-                  Math.round(cantidad * producto.Precio * 100) / 100;
+                const total = redondear2(
+                  cantidad * (parseFloat(producto.Precio) || 0),
+                );
 
                 return (
-                  <tr key={index}>
+                  <tr key={producto.codigo || index}>
                     <td>
                       <input
                         type="number"
@@ -867,7 +863,11 @@ const Ventas = ({ handleBackInicio }) => {
                         onChange={(e) => handleCantidadChange(e, index)}
                       />
                     </td>
-                    <td>{producto.Nombre}</td>
+                    <td>
+                      {producto.esLibre
+                        ? "Sin código (monto libre)"
+                        : producto.Nombre}
+                    </td>
                     <td>$ {producto.Precio}</td>
                     <td>$ {total}</td>
                     <td>
@@ -894,29 +894,35 @@ const Ventas = ({ handleBackInicio }) => {
               <button
                 type="button"
                 onClick={async () => {
+                  const totalVenta = calcularTotal();
                   await procesarCaja(
                     "efectivo",
-                    calcularTotal(),
+                    totalVenta,
                     obtenerFechaActual,
                   );
-                  await actualizarStockDespuesVenta(productosSeleccionados);
                   setProductosSeleccionados([]);
                 }}
-                disabled={calcularTotal() === 0 || facturandoArca}
+                disabled={
+                  calcularTotal() === 0 || facturandoArca || guardandoCuenta
+                }
               >
                 Efectivo
               </button>
               <button
                 type="button"
                 onClick={handlePagoVirtualClick}
-                disabled={calcularTotal() === 0 || facturandoArca}
+                disabled={
+                  calcularTotal() === 0 || facturandoArca || guardandoCuenta
+                }
               >
-                {facturandoArca ? "Procesando..." : "Pago virtual"}
+                {facturandoArca ? "Procesando..." : "Pago Virtual (ARCA)"}
               </button>
               <button
                 type="button"
                 onClick={handleFiadoClick}
-                disabled={calcularTotal() === 0 || facturandoArca}
+                disabled={
+                  calcularTotal() === 0 || facturandoArca || guardandoCuenta
+                }
               >
                 Cuenta
               </button>
@@ -951,9 +957,9 @@ const Ventas = ({ handleBackInicio }) => {
                 type="button"
                 className="btn-guardar-fiado"
                 onClick={handleGuardarClick}
-                disabled={clienteSeleccionadoId === null}
+                disabled={clienteSeleccionadoId === null || guardandoCuenta}
               >
-                Guardar
+                {guardandoCuenta ? "Guardando..." : "Guardar"}
               </button>
 
               <div className="lista-clientes-scroll">

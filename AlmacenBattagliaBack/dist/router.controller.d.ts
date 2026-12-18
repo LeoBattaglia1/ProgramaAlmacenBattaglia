@@ -1,4 +1,4 @@
-import { FacturarVentaDto, RouterService } from './router.service';
+import { FacturarVentaDto, RouterService } from "./router.service";
 export declare class RouterController {
     private readonly routerService;
     constructor(routerService: RouterService);
@@ -29,6 +29,8 @@ export declare class RouterController {
     }): Promise<{
         ClienteID: any;
         Nombre: string;
+        Telefono: string;
+        Direccion: string;
     }>;
     findAllClientes(): Promise<any>;
     findClienteOne(id: string): Promise<any>;
@@ -37,11 +39,23 @@ export declare class RouterController {
         [key: string]: any;
     }): Promise<any>;
     removeCliente(id: string): Promise<boolean>;
-    createClienteMercaderia(clienteID: number, codigo: string, cantidad: number, fecha: Date | string): Promise<{
+    createClienteMercaderia(body: {
+        ClienteID: number;
+        codigo?: string | null;
+        cantidad: number;
+        fecha: Date | string;
+        esLibre?: boolean;
+        montoUnitario?: number;
+        conceptoLibre?: string;
+    }): Promise<{
         id: any;
         ClienteID: number;
-        codigo: string;
+        codigo: string | null;
+        cantidad: number;
         fecha: string;
+        esLibre: boolean;
+        montoUnitario: number | null;
+        conceptoLibre: string | null;
     }>;
     findAllClienteMercaderia(): Promise<any>;
     getMercaderiasPorClienteID(clienteID: string): Promise<any>;
@@ -58,6 +72,34 @@ export declare class RouterController {
     removeClienteMercaderia(id: string): Promise<boolean>;
     contarPorCliente(clienteID: string): Promise<{
         count: number;
+    }>;
+    getAjustesPendientesCliente(clienteID: string): Promise<any>;
+    createClienteAjuste(body: {
+        clienteId?: number;
+        ClienteID?: number;
+        tipo: "recargo" | "descuento";
+        monto: number;
+        motivo?: string;
+        fecha?: string;
+    }): Promise<{
+        id: any;
+        ClienteID: number;
+        fecha: string;
+        tipo: "credito_pendiente" | "pago_a_cuenta" | "ajuste";
+        monto: number;
+        estado: string;
+        observacion: string | null;
+        arca_comprobante_id: number | null;
+    }>;
+    aplicarTodosAjustesClientePut(clienteID: string): Promise<{
+        ok: boolean;
+        clienteId: number;
+        actualizados: number;
+    }>;
+    aplicarTodosAjustesClientePatch(clienteID: string): Promise<{
+        ok: boolean;
+        clienteId: number;
+        actualizados: number;
     }>;
     createCaja(body: {
         fecha: string;
@@ -97,22 +139,53 @@ export declare class RouterController {
         ok: boolean;
         modoPrueba: boolean;
         comprobanteId: any;
-        numeroComprobante: any;
         cae: string;
+        env?: undefined;
+        ptoVta?: undefined;
+        cbteTipo?: undefined;
+        numeroComprobante?: undefined;
+        observaciones?: undefined;
+        errores?: undefined;
         error?: undefined;
+        vencimientoCae?: undefined;
     } | {
         ok: boolean;
-        comprobanteId: any;
-        error: string;
+        env: import("./router.service").ArcaEnv;
+        ptoVta: number;
+        cbteTipo: number;
+        numeroComprobante: number;
+        observaciones: any[];
+        errores: any[];
+        error: any;
         modoPrueba?: undefined;
-        numeroComprobante?: undefined;
+        comprobanteId?: undefined;
         cae?: undefined;
+        vencimientoCae?: undefined;
+    } | {
+        ok: boolean;
+        env: import("./router.service").ArcaEnv;
+        comprobanteId: any;
+        ptoVta: number;
+        cbteTipo: number;
+        numeroComprobante: number;
+        cae: string;
+        vencimientoCae: string | null;
+        observaciones: any[];
+        errores: any[];
+        error: null;
+        modoPrueba?: undefined;
     } | {
         ok: boolean;
         error: any;
         modoPrueba?: undefined;
         comprobanteId?: undefined;
-        numeroComprobante?: undefined;
         cae?: undefined;
+        env?: undefined;
+        ptoVta?: undefined;
+        cbteTipo?: undefined;
+        numeroComprobante?: undefined;
+        observaciones?: undefined;
+        errores?: undefined;
+        vencimientoCae?: undefined;
     }>;
 }

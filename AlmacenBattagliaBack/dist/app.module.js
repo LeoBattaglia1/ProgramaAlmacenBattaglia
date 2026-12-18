@@ -13,6 +13,8 @@ const app_controller_1 = require("./app.controller");
 const app_service_1 = require("./app.service");
 const router_controller_1 = require("./router.controller");
 const router_service_1 = require("./router.service");
+const arca_router_1 = require("./arca/arca.router");
+const backup_module_1 = require("./backup/backup.module");
 let AppModule = class AppModule {
 };
 exports.AppModule = AppModule;
@@ -22,6 +24,8 @@ exports.AppModule = AppModule = __decorate([
             config_1.ConfigModule.forRoot({
                 isGlobal: true,
             }),
+            arca_router_1.ArcaRouterModule,
+            backup_module_1.BackupModule,
         ],
         controllers: [app_controller_1.AppController, router_controller_1.RouterController],
         providers: [app_service_1.AppService, router_service_1.RouterService],
