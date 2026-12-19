@@ -188,4 +188,9 @@ export declare class RouterController {
         errores?: undefined;
         vencimientoCae?: undefined;
     }>;
+    aplicarAjusteCliente(id: string): Promise<{
+        ok: boolean;
+        id: number;
+        actualizados: number;
+    }>;
 }

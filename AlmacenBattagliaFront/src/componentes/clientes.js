@@ -282,6 +282,22 @@ const ESTILOS_CLIENTES = `
     cursor: not-allowed;
   }
 
+  .btn-peligro {
+    padding: 11px 20px;
+    border: none;
+    border-radius: 8px;
+    background-color: #dc2626;
+    color: #ffffff;
+    font-size: 16px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .btn-peligro:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
   .cobrar-layout { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(300px, 1fr); gap: 20px; align-items: start; }
   .tabla-cobrar { width: 100%; border-collapse: collapse; background-color: #ffffff; border-radius: 12px; overflow: hidden; border: 1px solid #e2e8f0; }
   .tabla-cobrar th { background-color: #2563eb; color: #ffffff; padding: 13px 12px; text-align: center; font-size: 16px; }
@@ -305,15 +321,25 @@ const ESTILOS_CLIENTES = `
   .arca-mensaje--error { background-color: #fee2e2; color: #7f1d1d; border: 1px solid #fca5a5; }
 
   .modal-alerta-backdrop { position: fixed; inset: 0; background-color: rgba(15, 23, 42, 0.58); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 9999; }
-  .modal-alerta-box { width: 100%; max-width: 420px; background-color: #ffffff; border-radius: 16px; overflow: hidden; }
-  .modal-alerta-top { padding: 14px 20px; font-size: 18px; font-weight: 700; color: #ffffff; background: #16a34a; }
-  .modal-alerta-content { padding: 20px; font-size: 16px; line-height: 1.45; white-space: pre-line; }
-  .modal-alerta-footer { padding: 0 20px 18px; display: flex; justify-content: flex-end; }
+  .modal-alerta-box { width: 100%; max-width: 440px; background-color: #ffffff; border-radius: 16px; overflow: hidden; box-shadow: 0 20px 45px rgba(15, 23, 42, 0.25); }
+  .modal-alerta-top { padding: 14px 20px; font-size: 18px; font-weight: 700; color: #ffffff; background: #1d4ed8; }
+  .modal-alerta-top--error { background: #dc2626; }
+  .modal-alerta-top--ok { background: #16a34a; }
+  .modal-alerta-content { padding: 20px; font-size: 16px; line-height: 1.55; white-space: pre-line; }
+  .modal-alerta-resumen { margin-top: 12px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 6px; font-size: 15px; }
+  .modal-alerta-resumen-fila { display: flex; justify-content: space-between; gap: 12px; }
+  .modal-alerta-footer { padding: 0 20px 18px; display: flex; justify-content: flex-end; gap: 10px; }
 
   @media (max-width: 960px) { .cobrar-layout { grid-template-columns: 1fr; } }
 `;
 
 const redondear2 = (n) => Number(Number(n || 0).toFixed(2));
+
+const timestampFecha = (fecha) => {
+  if (!fecha) return 0;
+  const parsed = Date.parse(String(fecha));
+  return Number.isNaN(parsed) ? 0 : parsed;
+};
 
 const IconoOjo = ({ abierto }) =>
   abierto ? (
@@ -343,17 +369,125 @@ const IconoOjo = ({ abierto }) =>
     </svg>
   );
 
-const ModalConfirmacion = ({ mensaje, onCerrar }) => {
-  if (!mensaje) return null;
+const ModalAlertaCobro = ({ modal, onCancelar, onConfirmar, procesando }) => {
+  if (!modal) return null;
+
+  if (modal.tipo === "error") {
+    return (
+      <div className="modal-alerta-backdrop" onClick={onCancelar}>
+        <div className="modal-alerta-box" onClick={(e) => e.stopPropagation()}>
+          <div className="modal-alerta-top modal-alerta-top--error">
+            Atención
+          </div>
+          <div className="modal-alerta-content">{modal.mensaje}</div>
+          <div className="modal-alerta-footer">
+            <button type="button" className="btn-primario" onClick={onCancelar}>
+              Aceptar
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className="modal-alerta-backdrop" onClick={onCerrar}>
+    <div className="modal-alerta-backdrop" onClick={onCancelar}>
       <div className="modal-alerta-box" onClick={(e) => e.stopPropagation()}>
-        <div className="modal-alerta-top">Cobro realizado</div>
-        <div className="modal-alerta-content">{mensaje}</div>
+        <div className="modal-alerta-top">Confirmar cobro</div>
+        <div className="modal-alerta-content">
+          <div>¿Está seguro de esta operación?</div>
+          <div className="modal-alerta-resumen">
+            <div className="modal-alerta-resumen-fila">
+              <span>Medio de pago:</span>
+              <strong>{String(modal.metodoPago || "").toUpperCase()}</strong>
+            </div>
+            <div className="modal-alerta-resumen-fila">
+              <span>Deuda actual:</span>
+              <strong>${redondear2(modal.deudaActual)}</strong>
+            </div>
+            <div className="modal-alerta-resumen-fila">
+              <span>Monto a ingresar:</span>
+              <strong>${redondear2(modal.monto)}</strong>
+            </div>
+            <div className="modal-alerta-resumen-fila">
+              <span>Deuda restante:</span>
+              <strong>${redondear2(modal.deudaRestante)}</strong>
+            </div>
+          </div>
+        </div>
         <div className="modal-alerta-footer">
-          <button type="button" className="btn-primario" onClick={onCerrar}>
-            Aceptar
+          <button
+            type="button"
+            className="btn-secundario"
+            onClick={onCancelar}
+            disabled={procesando}
+          >
+            No
           </button>
+          <button
+            type="button"
+            className="btn-primario"
+            onClick={onConfirmar}
+            disabled={procesando}
+          >
+            {procesando ? "Procesando..." : "Sí"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+const ModalAlertaCliente = ({ modal, onCancelar, onConfirmar, procesando }) => {
+  if (!modal) return null;
+
+  const esExito = modal.tipo === "ok";
+  const esConfirmar = modal.tipo === "confirmar";
+
+  return (
+    <div className="modal-alerta-backdrop" onClick={onCancelar}>
+      <div className="modal-alerta-box" onClick={(e) => e.stopPropagation()}>
+        <div
+          className={`modal-alerta-top ${
+            esExito
+              ? "modal-alerta-top--ok"
+              : esConfirmar
+                ? "modal-alerta-top--error"
+                : "modal-alerta-top--error"
+          }`}
+        >
+          {esExito
+            ? "Éxito"
+            : esConfirmar
+              ? "Confirmar eliminación"
+              : "Atención"}
+        </div>
+        <div className="modal-alerta-content">{modal.mensaje}</div>
+        <div className="modal-alerta-footer">
+          {esConfirmar ? (
+            <>
+              <button
+                type="button"
+                className="btn-secundario"
+                onClick={onCancelar}
+                disabled={procesando}
+              >
+                No
+              </button>
+              <button
+                type="button"
+                className="btn-peligro"
+                onClick={onConfirmar}
+                disabled={procesando}
+              >
+                {procesando ? "Eliminando..." : "Sí, eliminar"}
+              </button>
+            </>
+          ) : (
+            <button type="button" className="btn-primario" onClick={onCancelar}>
+              Aceptar
+            </button>
+          )}
         </div>
       </div>
     </div>
@@ -684,17 +818,15 @@ const VistaEditarCliente = ({ selectedCliente, onVolver, onGuardado }) => {
   );
 };
 
-const VistaCobrarCliente = ({
-  selectedCliente,
-  onVolver,
-  mostrarConfirmacion,
-}) => {
+const VistaCobrarCliente = ({ selectedCliente, onVolver }) => {
   const [metodoPago, setMetodoPago] = useState("");
   const [valorIngresado, setValorIngresado] = useState("");
   const [datosMercaderia, setDatosMercaderia] = useState([]);
   const [ajustesPendientes, setAjustesPendientes] = useState([]);
   const [facturandoArca, setFacturandoArca] = useState(false);
   const [estadoArca, setEstadoArca] = useState(null);
+  const [modalCobro, setModalCobro] = useState(null);
+  const [procesandoCobro, setProcesandoCobro] = useState(false);
 
   const calcularTotal = () => {
     const totalMercaderia = datosMercaderia.reduce((acum, m) => {
@@ -709,6 +841,62 @@ const VistaCobrarCliente = ({
     }, 0);
 
     return redondear2(Math.max(0, totalMercaderia + totalAjustes));
+  };
+
+  const obtenerMovimientosOrdenadosTabla = () => {
+    const filasMerc = (
+      Array.isArray(datosMercaderia) ? datosMercaderia : []
+    ).map((mercaderia, index) => ({
+      key: `m-${mercaderia.id ?? index}`,
+      origen: "mercaderia",
+      id: mercaderia.id ?? null,
+      codigo: mercaderia.codigo ?? "",
+      fecha: mercaderia.fecha,
+      ordenId: Number(mercaderia.id) || 0,
+      ordenPos: index,
+      impactoDeuda: redondear2(
+        (parseFloat(mercaderia.precio) || 0) *
+          (parseFloat(mercaderia.cantidad) || 0),
+      ),
+      texto: `${formatearTextoConFechas(mercaderia.Nombre)} (${parseFloat(
+        mercaderia.cantidad,
+      )
+        .toString()
+        .replace(/\.00$/, "")})`,
+      montoTexto: `$${redondear2(mercaderia.precio * mercaderia.cantidad)}`,
+    }));
+
+    const filasAjustes = (
+      Array.isArray(ajustesPendientes) ? ajustesPendientes : []
+    ).map((ajuste, index) => {
+      const monto = parseFloat(ajuste.monto) || 0;
+      const impactoDeuda =
+        ajuste.tipo === "pago_a_cuenta"
+          ? redondear2(-monto)
+          : redondear2(monto);
+      return {
+        key: `a-${ajuste.id ?? index}`,
+        origen: "ajuste",
+        id: ajuste.id ?? null,
+        fecha: ajuste.fecha,
+        ordenId: Number(ajuste.id) || 0,
+        ordenPos: filasMerc.length + index,
+        impactoDeuda,
+        texto:
+          formatearTextoConFechas(ajuste.observacion) ||
+          "Ajuste / resto de pago pendiente",
+        montoTexto: `${ajuste.tipo === "pago_a_cuenta" ? "-" : "+"}$${redondear2(
+          ajuste.monto,
+        )}`,
+      };
+    });
+
+    return [...filasMerc, ...filasAjustes].sort((a, b) => {
+      const diffFecha = timestampFecha(b.fecha) - timestampFecha(a.fecha);
+      if (diffFecha !== 0) return diffFecha;
+      if (b.ordenId !== a.ordenId) return b.ordenId - a.ordenId;
+      return a.origen === "ajuste" ? -1 : 1;
+    });
   };
 
   const fetchData = useCallback(async () => {
@@ -794,136 +982,171 @@ const VistaCobrarCliente = ({
     }
   };
 
-  const ejecutarCobroTotal = async (valor) => {
-    const medioUsado = metodoPago;
-    try {
-      const clienteID = selectedCliente.ClienteID;
-      await axios.delete(
-        `http://localhost:3000/cliente_mercaderia/eliminar/${clienteID}`,
-      );
-      await axios
-        .patch(
-          `http://localhost:3000/cliente_ajustes/${clienteID}/aplicar-todos`,
-        )
-        .catch(() => null);
-      await procesarCaja(medioUsado, redondear2(valor), obtenerFechaActual);
+  const ejecutarCobroTotal = async (valor, medioUsado) => {
+    const clienteID = selectedCliente.ClienteID;
+    await axios.delete(
+      `http://localhost:3000/cliente_mercaderia/eliminar/${clienteID}`,
+    );
+    await axios
+      .patch(`http://localhost:3000/cliente_ajustes/${clienteID}/aplicar-todos`)
+      .catch(() => null);
+    await procesarCaja(medioUsado, redondear2(valor), obtenerFechaActual);
 
-      setDatosMercaderia([]);
-      setAjustesPendientes([]);
-      setValorIngresado("");
-      setMetodoPago("");
+    setDatosMercaderia([]);
+    setAjustesPendientes([]);
+    setValorIngresado("");
+    setMetodoPago("");
 
-      await facturarEnArcaSiCorresponde(medioUsado, valor);
-      mostrarConfirmacion(
-        `Se cobraron $${valor} en ${medioUsado.toUpperCase()}.`,
-      );
-    } catch (error) {
-      console.error("Error al procesar el cobro total:", error);
-    }
+    await facturarEnArcaSiCorresponde(medioUsado, valor);
   };
 
-  const ejecutarCobroParcial = async (valor) => {
+  const ejecutarCobroParcial = async (valor, medioUsado) => {
     const clienteID = selectedCliente.ClienteID;
-    const medioUsado = metodoPago;
-    const deudaActual = calcularTotal();
-    const restoRedondeado = redondear2(Math.max(0, deudaActual - valor));
+    const montoEntrega = redondear2(valor);
     const fecha = obtenerFechaActual();
 
-    try {
-      const idsParaEliminar = [];
-      const usoPorCodigo = {};
-      const cacheIDsPorCodigo = {};
-      let acumulado = 0;
+    const movimientosTablaActual = obtenerMovimientosOrdenadosTabla();
+    const movimientos = [...movimientosTablaActual].reverse();
 
-      for (const item of datosMercaderia) {
-        if (acumulado >= valor) break;
-        const precio = parseFloat(item.precio) || 0;
-        const cantidad = parseFloat(item.cantidad) || 0;
-        const subtotalItem = redondear2(precio * cantidad);
-        if (subtotalItem <= 0) continue;
+    let acumulado = 0;
+    const seleccionados = [];
 
-        acumulado = redondear2(acumulado + subtotalItem);
-
-        if (item.id) {
-          idsParaEliminar.push(Number(item.id));
-        } else if (item.codigo) {
-          const codigo = item.codigo;
-          usoPorCodigo[codigo] = (usoPorCodigo[codigo] || 0) + 1;
-          if (!cacheIDsPorCodigo[codigo]) {
-            try {
-              const response = await axios.get(
-                `http://localhost:3000/cliente_mercaderia/${clienteID}/mercaderias/${encodeURIComponent(codigo)}/ids`,
-              );
-              cacheIDsPorCodigo[codigo] = Array.isArray(response.data)
-                ? response.data
-                : [];
-            } catch {
-              cacheIDsPorCodigo[codigo] = [];
-            }
-          }
-          const idSel = cacheIDsPorCodigo[codigo][usoPorCodigo[codigo] - 1];
-          if (idSel) idsParaEliminar.push(Number(idSel));
-        }
-      }
-
-      for (const idEliminar of [...new Set(idsParaEliminar.filter(Boolean))]) {
-        await axios.delete(
-          `http://localhost:3000/cliente_mercaderia/${idEliminar}`,
-        );
-      }
-
-      await axios
-        .patch(
-          `http://localhost:3000/cliente_ajustes/${clienteID}/aplicar-todos`,
-        )
-        .catch(() => null);
-
-      await procesarCaja(medioUsado, redondear2(valor), obtenerFechaActual);
-      setValorIngresado("");
-
-      if (restoRedondeado > 0) {
-        await axios.post("http://localhost:3000/cliente_ajustes", {
-          ClienteID: clienteID,
-          fecha,
-          tipo: "credito_pendiente",
-          monto: restoRedondeado,
-          observacion: `Resto del pago efectuado el ${formatearFechaDDMMAAAA(fecha)}`,
-        });
-      }
-
-      setMetodoPago("");
-      await fetchData();
-      await facturarEnArcaSiCorresponde(medioUsado, valor);
-      mostrarConfirmacion(
-        `Se cobraron $${valor} en ${medioUsado.toUpperCase()}.`,
-      );
-    } catch (error) {
-      console.error("Error al procesar el cobro parcial:", error);
+    for (const mov of movimientos) {
+      if (acumulado >= montoEntrega) break;
+      acumulado = redondear2(acumulado + mov.impactoDeuda);
+      seleccionados.push(mov);
     }
+
+    const mercaderiasAEliminar = seleccionados.filter(
+      (m) => m.origen === "mercaderia",
+    );
+    const ajustesAAplicar = seleccionados.filter((m) => m.origen === "ajuste");
+
+    const idsMercaderia = [];
+    const usoPorCodigo = {};
+    const cacheIDsPorCodigo = {};
+
+    for (const item of mercaderiasAEliminar) {
+      if (item.id) {
+        idsMercaderia.push(Number(item.id));
+      } else if (item.codigo) {
+        const codigo = item.codigo;
+        usoPorCodigo[codigo] = (usoPorCodigo[codigo] || 0) + 1;
+        if (!cacheIDsPorCodigo[codigo]) {
+          try {
+            const response = await axios.get(
+              `http://localhost:3000/cliente_mercaderia/${clienteID}/mercaderias/${encodeURIComponent(codigo)}/ids`,
+            );
+            cacheIDsPorCodigo[codigo] = Array.isArray(response.data)
+              ? response.data
+              : [];
+          } catch {
+            cacheIDsPorCodigo[codigo] = [];
+          }
+        }
+        const idSel = cacheIDsPorCodigo[codigo][usoPorCodigo[codigo] - 1];
+        if (idSel) idsMercaderia.push(Number(idSel));
+      }
+    }
+
+    for (const idEliminar of [...new Set(idsMercaderia.filter(Boolean))]) {
+      await axios.delete(
+        `http://localhost:3000/cliente_mercaderia/${idEliminar}`,
+      );
+    }
+
+    for (const ajuste of ajustesAAplicar) {
+      if (!ajuste.id) continue;
+      try {
+        await axios.patch(
+          `http://localhost:3000/cliente_ajustes/${ajuste.id}/aplicar`,
+        );
+      } catch {
+        await axios
+          .patch(
+            `http://localhost:3000/cliente_ajustes/${clienteID}/aplicar-todos`,
+          )
+          .catch(() => null);
+        break;
+      }
+    }
+
+    await procesarCaja(medioUsado, montoEntrega, obtenerFechaActual);
+    setValorIngresado("");
+
+    const excedenteSeleccionado = redondear2(acumulado - montoEntrega);
+    if (excedenteSeleccionado > 0) {
+      await axios.post("http://localhost:3000/cliente_ajustes", {
+        ClienteID: clienteID,
+        fecha,
+        tipo: "credito_pendiente",
+        monto: excedenteSeleccionado,
+        observacion: `Resto del pago efectuado el ${formatearFechaDDMMAAAA(fecha)}`,
+      });
+    }
+
+    setMetodoPago("");
+    await fetchData();
+    await facturarEnArcaSiCorresponde(medioUsado, montoEntrega);
   };
 
-  const handleCobrar = async (valor) => {
+  const solicitarCobro = (valor) => {
     const monto = parseFloat(String(valor).replace(",", "."));
     const deudaActual = calcularTotal();
-    if (!metodoPago || Number.isNaN(monto) || monto <= 0) {
-      return;
-    }
+    if (!metodoPago || Number.isNaN(monto) || monto <= 0) return;
+
     if (monto > deudaActual) {
-      window.alert("El importe ingresado es mayor a la deuda.");
+      setModalCobro({
+        tipo: "error",
+        mensaje: `El importe ingresado ($${redondear2(monto)}) es mayor a la deuda actual del cliente ($${deudaActual}).`,
+      });
       return;
     }
 
-    if (redondear2(monto) === deudaActual) {
-      await ejecutarCobroTotal(monto);
-    } else {
-      await ejecutarCobroParcial(monto);
+    const esTotal = redondear2(monto) === deudaActual;
+    setModalCobro({
+      tipo: "confirmar",
+      monto: redondear2(monto),
+      metodoPago,
+      deudaActual,
+      deudaRestante: esTotal ? 0 : redondear2(deudaActual - monto),
+      esTotal,
+    });
+  };
+
+  const confirmarCobro = async () => {
+    if (!modalCobro || modalCobro.tipo !== "confirmar") return;
+    setProcesandoCobro(true);
+    try {
+      if (modalCobro.esTotal) {
+        await ejecutarCobroTotal(modalCobro.monto, modalCobro.metodoPago);
+      } else {
+        await ejecutarCobroParcial(modalCobro.monto, modalCobro.metodoPago);
+      }
+      setModalCobro(null);
+    } catch (error) {
+      console.error("Error al procesar el cobro:", error);
+      setModalCobro({
+        tipo: "error",
+        mensaje: "Ocurrió un error al procesar el cobro.",
+      });
+    } finally {
+      setProcesandoCobro(false);
     }
   };
 
+  const movimientosTabla = obtenerMovimientosOrdenadosTabla();
   const deudaTotal = calcularTotal();
 
   return (
     <div>
+      <ModalAlertaCobro
+        modal={modalCobro}
+        onCancelar={() => !procesandoCobro && setModalCobro(null)}
+        onConfirmar={confirmarCobro}
+        procesando={procesandoCobro}
+      />
+
       <button type="button" onClick={onVolver} className="clientes-volver-btn">
         ← Volver a Clientes
       </button>
@@ -939,30 +1162,11 @@ const VistaCobrarCliente = ({
             </tr>
           </thead>
           <tbody>
-            {datosMercaderia.map((mercaderia, index) => (
-              <tr key={`m-${mercaderia.id ?? index}`}>
-                <td>{formatearFechaDDMMAAAA(mercaderia.fecha)}</td>
-                <td>
-                  {formatearTextoConFechas(mercaderia.Nombre)} (
-                  {parseFloat(mercaderia.cantidad)
-                    .toString()
-                    .replace(/\.00$/, "")}
-                  )
-                </td>
-                <td>${redondear2(mercaderia.precio * mercaderia.cantidad)}</td>
-              </tr>
-            ))}
-            {ajustesPendientes.map((ajuste) => (
-              <tr key={`a-${ajuste.id}`}>
-                <td>{formatearFechaDDMMAAAA(ajuste.fecha)}</td>
-                <td>
-                  {formatearTextoConFechas(ajuste.observacion) ||
-                    "Ajuste / resto de pago pendiente"}
-                </td>
-                <td>
-                  {ajuste.tipo === "pago_a_cuenta" ? "-" : "+"}$
-                  {redondear2(ajuste.monto)}
-                </td>
+            {movimientosTabla.map((fila) => (
+              <tr key={fila.key}>
+                <td>{formatearFechaDDMMAAAA(fila.fecha)}</td>
+                <td>{fila.texto}</td>
+                <td>{fila.montoTexto}</td>
               </tr>
             ))}
           </tbody>
@@ -1001,7 +1205,7 @@ const VistaCobrarCliente = ({
               type="button"
               className="cobranza-btn"
               disabled={deudaTotal === 0 || !metodoPago || facturandoArca}
-              onClick={() => handleCobrar(deudaTotal)}
+              onClick={() => solicitarCobro(deudaTotal)}
             >
               {facturandoArca
                 ? "Facturando en ARCA..."
@@ -1023,7 +1227,7 @@ const VistaCobrarCliente = ({
               type="button"
               className="cobranza-btn"
               disabled={!valorIngresado || !metodoPago || facturandoArca}
-              onClick={() => handleCobrar(valorIngresado)}
+              onClick={() => solicitarCobro(valorIngresado)}
             >
               {facturandoArca
                 ? "Facturando en ARCA..."
@@ -1052,7 +1256,8 @@ const Clientes = ({ handleBackInicio }) => {
   const [clienteSeleccionado, setClienteSeleccionado] = useState(null);
   const [subvista, setSubvista] = useState("lista");
   const [refresh, setRefresh] = useState(false);
-  const [confirmacionCobro, setConfirmacionCobro] = useState(null);
+  const [modalCliente, setModalCliente] = useState(null);
+  const [eliminandoCliente, setEliminandoCliente] = useState(false);
 
   useEffect(() => {
     const styleId = "estilos-clientes-unificado";
@@ -1138,33 +1343,105 @@ const Clientes = ({ handleBackInicio }) => {
     }));
   };
 
-  const handleEliminarCliente = async () => {
+  const solicitarEliminarCliente = async () => {
     if (!clienteSeleccionado) return;
+
+    const clienteObj = clienteSeleccionado;
+    const deudaActual = Number(deudasPorCliente[clienteObj.ClienteID] ?? 0);
+
     try {
+      let count = 0;
       const countResponse = await fetch(
-        `http://localhost:3000/cliente_mercaderia/count/${clienteSeleccionado.ClienteID}`,
+        `http://localhost:3000/cliente_mercaderia/count/${clienteObj.ClienteID}`,
       );
-      if (!countResponse.ok) return;
-      const { count } = await countResponse.json();
-      const deudaActual = deudasPorCliente[clienteSeleccionado.ClienteID] ?? 0;
+      if (countResponse.ok) {
+        const dataCount = await countResponse.json();
+        count = Number(dataCount?.count ?? 0);
+      }
 
-      if (count > 0 || deudaActual > 0) return;
+      if (deudaActual > 0 || count > 0) {
+        const motivos = [];
+        if (deudaActual > 0) {
+          motivos.push(
+            `deuda pendiente de $${deudaActual.toLocaleString("es-AR")}`,
+          );
+        }
+        if (count > 0) {
+          motivos.push(`${count} registro(s) de mercadería pendiente(s)`);
+        }
+        setModalCliente({
+          tipo: "error",
+          mensaje: `No se puede eliminar a "${clienteObj.Nombre}" porque tiene ${motivos.join(" y ")}.`,
+        });
+        return;
+      }
 
+      setModalCliente({
+        tipo: "confirmar",
+        cliente: clienteObj,
+        mensaje: `¿Seguro que querés eliminar a "${clienteObj.Nombre}"? Esta acción no se puede deshacer.`,
+      });
+    } catch (error) {
+      console.error("Error al validar eliminación:", error);
+      setModalCliente({
+        tipo: "error",
+        mensaje: "No se pudo verificar si el cliente tiene deuda pendiente.",
+      });
+    }
+  };
+
+  const confirmarEliminarCliente = async () => {
+    const clienteObj = modalCliente?.cliente;
+    if (!clienteObj) return;
+
+    setEliminandoCliente(true);
+    try {
       const deleteResponse = await fetch(
-        `http://localhost:3000/clientes/${clienteSeleccionado.ClienteID}`,
+        `http://localhost:3000/clientes/${clienteObj.ClienteID}`,
         {
           method: "DELETE",
           headers: { "Content-Type": "application/json" },
         },
       );
-      if (!deleteResponse.ok) return;
+
+      if (!deleteResponse.ok) {
+        let detalle = "";
+        try {
+          const errJson = await deleteResponse.json();
+          detalle = errJson?.message || errJson?.error || "";
+        } catch {
+          detalle = await deleteResponse.text().catch(() => "");
+        }
+        throw new Error(
+          detalle ||
+            "No se pudo eliminar el cliente (verificá si tiene movimientos).",
+        );
+      }
 
       setClientes((prev) =>
-        prev.filter((c) => c.ClienteID !== clienteSeleccionado.ClienteID),
+        prev.filter((c) => c.ClienteID !== clienteObj.ClienteID),
       );
-      setClienteSeleccionado(null);
+      setDeudasPorCliente((prev) => {
+        const copia = { ...prev };
+        delete copia[clienteObj.ClienteID];
+        return copia;
+      });
+      if (clienteSeleccionado?.ClienteID === clienteObj.ClienteID) {
+        setClienteSeleccionado(null);
+      }
+
+      setModalCliente({
+        tipo: "ok",
+        mensaje: `Cliente "${clienteObj.Nombre}" eliminado correctamente.`,
+      });
     } catch (error) {
       console.error("Error durante la eliminación:", error);
+      setModalCliente({
+        tipo: "error",
+        mensaje: error?.message || "Ocurrió un error al eliminar el cliente.",
+      });
+    } finally {
+      setEliminandoCliente(false);
     }
   };
 
@@ -1186,9 +1463,11 @@ const Clientes = ({ handleBackInicio }) => {
 
   return (
     <div className="clientes-page">
-      <ModalConfirmacion
-        mensaje={confirmacionCobro}
-        onCerrar={() => setConfirmacionCobro(null)}
+      <ModalAlertaCliente
+        modal={modalCliente}
+        onCancelar={() => !eliminandoCliente && setModalCliente(null)}
+        onConfirmar={confirmarEliminarCliente}
+        procesando={eliminandoCliente}
       />
 
       {subvista === "agregar" && (
@@ -1215,7 +1494,6 @@ const Clientes = ({ handleBackInicio }) => {
       {subvista === "cobrar" && clienteSeleccionado && (
         <VistaCobrarCliente
           selectedCliente={clienteSeleccionado}
-          mostrarConfirmacion={setConfirmacionCobro}
           onVolver={() => {
             setSubvista("lista");
             setRefresh((prev) => !prev);
@@ -1254,7 +1532,7 @@ const Clientes = ({ handleBackInicio }) => {
               type="button"
               className="clientes-btn clientes-btn--eliminar"
               disabled={!clienteSeleccionado}
-              onClick={handleEliminarCliente}
+              onClick={solicitarEliminarCliente}
             >
               Eliminar
             </button>

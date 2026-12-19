@@ -1077,4 +1077,21 @@ export class RouterService {
       await conn.end();
     }
   }
+
+  async aplicarAjusteCliente(ajusteId: number) {
+    const conn = await this.getConnection();
+    try {
+      const [result]: any = await conn.execute(
+        `UPDATE cliente_ajustes SET estado = 'aplicado' WHERE id = ? AND estado = 'pendiente'`,
+        [Number(ajusteId)],
+      );
+      return {
+        ok: true,
+        id: Number(ajusteId),
+        actualizados: Number(result?.affectedRows || 0),
+      };
+    } finally {
+      await conn.end().catch(() => null);
+    }
+  }
 }

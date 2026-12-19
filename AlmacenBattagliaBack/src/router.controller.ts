@@ -259,4 +259,9 @@ export class RouterController {
   async facturar(@Body() body: FacturarVentaDto) {
     return this.routerService.facturarVenta(body);
   }
+
+  @Patch("cliente_ajustes/:id/aplicar")
+  aplicarAjusteCliente(@Param("id") id: string) {
+    return this.routerService.aplicarAjusteCliente(Number(id));
+  }
 }

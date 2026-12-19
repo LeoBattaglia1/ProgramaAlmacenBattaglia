@@ -203,4 +203,9 @@ export declare class RouterService {
         errores?: undefined;
         vencimientoCae?: undefined;
     }>;
+    aplicarAjusteCliente(ajusteId: number): Promise<{
+        ok: boolean;
+        id: number;
+        actualizados: number;
+    }>;
 }

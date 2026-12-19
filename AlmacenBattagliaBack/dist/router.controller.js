@@ -129,6 +129,9 @@ let RouterController = class RouterController {
     async facturar(body) {
         return this.routerService.facturarVenta(body);
     }
+    aplicarAjusteCliente(id) {
+        return this.routerService.aplicarAjusteCliente(Number(id));
+    }
 };
 exports.RouterController = RouterController;
 __decorate([
@@ -368,6 +371,13 @@ __decorate([
     __metadata("design:paramtypes", [Object]),
     __metadata("design:returntype", Promise)
 ], RouterController.prototype, "facturar", null);
+__decorate([
+    (0, common_1.Patch)("cliente_ajustes/:id/aplicar"),
+    __param(0, (0, common_1.Param)("id")),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String]),
+    __metadata("design:returntype", void 0)
+], RouterController.prototype, "aplicarAjusteCliente", null);
 exports.RouterController = RouterController = __decorate([
     (0, common_1.Controller)(),
     __metadata("design:paramtypes", [router_service_1.RouterService])
