@@ -325,9 +325,11 @@ const ESTILOS_CLIENTES = `
   .modal-alerta-top { padding: 14px 20px; font-size: 18px; font-weight: 700; color: #ffffff; background: #1d4ed8; }
   .modal-alerta-top--error { background: #dc2626; }
   .modal-alerta-top--ok { background: #16a34a; }
+  .modal-alerta-top--arca { background: #d97706; }
   .modal-alerta-content { padding: 20px; font-size: 16px; line-height: 1.55; white-space: pre-line; }
   .modal-alerta-resumen { margin-top: 12px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 6px; font-size: 15px; }
   .modal-alerta-resumen-fila { display: flex; justify-content: space-between; gap: 12px; }
+  .modal-alerta-aviso-arca { margin-top: 12px; padding: 10px 12px; border-radius: 8px; background: #fef3c7; border: 1px solid #f59e0b; color: #92400e; font-size: 14px; font-weight: 600; }
   .modal-alerta-footer { padding: 0 20px 18px; display: flex; justify-content: flex-end; gap: 10px; }
 
   @media (max-width: 960px) { .cobrar-layout { grid-template-columns: 1fr; } }
@@ -390,12 +392,22 @@ const ModalAlertaCobro = ({ modal, onCancelar, onConfirmar, procesando }) => {
     );
   }
 
+  const esArca = modal.metodoPago === "cuentaDni";
+
   return (
     <div className="modal-alerta-backdrop" onClick={onCancelar}>
       <div className="modal-alerta-box" onClick={(e) => e.stopPropagation()}>
-        <div className="modal-alerta-top">Confirmar cobro</div>
+        <div
+          className={`modal-alerta-top ${esArca ? "modal-alerta-top--arca" : ""}`}
+        >
+          {esArca ? "Confirmar cobro y factura ARCA" : "Confirmar cobro"}
+        </div>
         <div className="modal-alerta-content">
-          <div>¿Está seguro de esta operación?</div>
+          <div>
+            {esArca
+              ? "¿Está seguro de cobrar y emitir una factura real en ARCA?"
+              : "¿Está seguro de esta operación?"}
+          </div>
           <div className="modal-alerta-resumen">
             <div className="modal-alerta-resumen-fila">
               <span>Medio de pago:</span>
@@ -414,6 +426,12 @@ const ModalAlertaCobro = ({ modal, onCancelar, onConfirmar, procesando }) => {
               <strong>${redondear2(modal.deudaRestante)}</strong>
             </div>
           </div>
+          {esArca && (
+            <div className="modal-alerta-aviso-arca">
+              Esta acción emite un comprobante fiscal real en ARCA (Producción -
+              PV 6).
+            </div>
+          )}
         </div>
         <div className="modal-alerta-footer">
           <button
@@ -422,15 +440,19 @@ const ModalAlertaCobro = ({ modal, onCancelar, onConfirmar, procesando }) => {
             onClick={onCancelar}
             disabled={procesando}
           >
-            No
+            Cancelar
           </button>
           <button
             type="button"
-            className="btn-primario"
+            className={esArca ? "btn-peligro" : "btn-primario"}
             onClick={onConfirmar}
             disabled={procesando}
           >
-            {procesando ? "Procesando..." : "Sí"}
+            {procesando
+              ? "Procesando..."
+              : esArca
+                ? "Sí, facturar en ARCA"
+                : "Sí"}
           </button>
         </div>
       </div>

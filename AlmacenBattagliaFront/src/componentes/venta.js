@@ -390,6 +390,98 @@ const ESTILOS_VENTAS = `
     width: 100%;
   }
 
+  .modal-arca-backdrop {
+    position: fixed;
+    inset: 0;
+    background-color: rgba(15, 23, 42, 0.58);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    z-index: 9999;
+  }
+
+  .modal-arca-box {
+    width: 100%;
+    max-width: 440px;
+    background-color: #ffffff;
+    border-radius: 16px;
+    overflow: hidden;
+    box-shadow: 0 20px 45px rgba(15, 23, 42, 0.25);
+  }
+
+  .modal-arca-top {
+    padding: 14px 20px;
+    font-size: 18px;
+    font-weight: 700;
+    color: #ffffff;
+    background: #d97706;
+  }
+
+  .modal-arca-content {
+    padding: 20px;
+    font-size: 16px;
+    line-height: 1.55;
+    color: #1e293b;
+  }
+
+  .modal-arca-resumen {
+    margin-top: 12px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 12px;
+    display: flex;
+    justify-content: space-between;
+    font-size: 16px;
+  }
+
+  .modal-arca-aviso {
+    margin-top: 12px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: #fef3c7;
+    border: 1px solid #f59e0b;
+    color: #92400e;
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  .modal-arca-footer {
+    padding: 0 20px 18px;
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+  }
+
+  .btn-modal-cancelar {
+    padding: 11px 18px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    background-color: #e2e8f0;
+    color: #1e293b;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .btn-modal-confirmar-arca {
+    padding: 11px 20px;
+    border: none;
+    border-radius: 8px;
+    background-color: #dc2626;
+    color: #ffffff;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .btn-modal-confirmar-arca:disabled,
+  .btn-modal-cancelar:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
   @media (max-width: 960px) {
     .ventas-layout {
       grid-template-columns: 1fr;
@@ -423,6 +515,7 @@ const Ventas = ({ handleBackInicio }) => {
   const [facturandoArca, setFacturandoArca] = useState(false);
   const [estadoArca, setEstadoArca] = useState(null);
   const [guardandoCuenta, setGuardandoCuenta] = useState(false);
+  const [mostrarModalArca, setMostrarModalArca] = useState(false);
 
   useEffect(() => {
     const styleId = "estilos-ventas-unificado";
@@ -644,6 +737,7 @@ const Ventas = ({ handleBackInicio }) => {
 
     const fechaVenta = obtenerFechaActual();
 
+    setMostrarModalArca(false);
     setFacturandoArca(true);
     setEstadoArca(null);
 
@@ -774,6 +868,46 @@ const Ventas = ({ handleBackInicio }) => {
 
   return (
     <div className="ventas-container">
+      {mostrarModalArca && (
+        <div
+          className="modal-arca-backdrop"
+          onClick={() => !facturandoArca && setMostrarModalArca(false)}
+        >
+          <div className="modal-arca-box" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-arca-top">Confirmar factura en ARCA</div>
+            <div className="modal-arca-content">
+              <div>¿Está seguro de cobrar y emitir esta factura en ARCA?</div>
+              <div className="modal-arca-resumen">
+                <span>Total a facturar:</span>
+                <strong>$ {calcularTotal()}</strong>
+              </div>
+              <div className="modal-arca-aviso">
+                Esta acción genera un comprobante fiscal real en ARCA
+                (Producción - PV 6).
+              </div>
+            </div>
+            <div className="modal-arca-footer">
+              <button
+                type="button"
+                className="btn-modal-cancelar"
+                onClick={() => setMostrarModalArca(false)}
+                disabled={facturandoArca}
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                className="btn-modal-confirmar-arca"
+                onClick={handlePagoVirtualClick}
+                disabled={facturandoArca}
+              >
+                {facturandoArca ? "Procesando..." : "Sí, facturar en ARCA"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       <button
         type="button"
         onClick={handleBackInicio}
@@ -910,7 +1044,7 @@ const Ventas = ({ handleBackInicio }) => {
               </button>
               <button
                 type="button"
-                onClick={handlePagoVirtualClick}
+                onClick={() => setMostrarModalArca(true)}
                 disabled={
                   calcularTotal() === 0 || facturandoArca || guardandoCuenta
                 }
