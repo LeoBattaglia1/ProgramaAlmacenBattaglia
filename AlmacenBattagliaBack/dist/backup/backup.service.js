@@ -36,10 +36,11 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.BackupService = void 0;
 const common_1 = require("@nestjs/common");
 const config_1 = require("@nestjs/config");
+const child_process_1 = require("child_process");
+const util_1 = require("util");
 const fs = __importStar(require("fs"));
 const path = __importStar(require("path"));
-// eslint-disable-next-line @typescript-eslint/no-var-requires
-const mysqldump = require("mysqldump");
+const execFileAsync = (0, util_1.promisify)(child_process_1.execFile);
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const cron = require("node-cron");
 let BackupService = BackupService_1 = class BackupService {
@@ -94,44 +95,87 @@ let BackupService = BackupService_1 = class BackupService {
                 if (!fs.existsSync(rutaUnidad))
                     continue;
                 fs.readdirSync(rutaUnidad);
-                // Prueba rápida de escritura para descartar lectores vacíos o solo lectura
                 const probeFile = path.join(rutaUnidad, `.backup_probe_${process.pid}.tmp`);
                 fs.writeFileSync(probeFile, "", "utf8");
                 fs.unlinkSync(probeFile);
                 return rutaUnidad;
             }
             catch {
-                // Unidad no lista, sin medio o sin permiso de escritura
+                // Unidad no lista o sin permiso de escritura
             }
         }
         return null;
     }
+    obtenerRutaDestino() {
+        const dirEnv = (this.configService.get("BACKUP_DIR") || "").trim();
+        const carpeta = dirEnv && fs.existsSync(dirEnv) ? dirEnv : this.encontrarUnidadPendrive();
+        if (!carpeta) {
+            throw new Error("No se detectó el pendrive configurado ni ninguna memoria extraíble con escritura disponible.");
+        }
+        const archivo = this.configService.get("BACKUP_FILE_NAME") ||
+            "Base de datos Despensa El Mandadito.sql";
+        return {
+            carpeta,
+            archivo,
+            rutaDestino: path.join(carpeta, archivo),
+        };
+    }
+    obtenerEstadoUnidad() {
+        try {
+            const { carpeta, archivo, rutaDestino } = this.obtenerRutaDestino();
+            return {
+                usbDetectado: true,
+                unidad: carpeta,
+                archivo,
+                rutaDestino,
+            };
+        }
+        catch {
+            return {
+                usbDetectado: false,
+                unidad: null,
+                archivo: this.configService.get("BACKUP_FILE_NAME") ||
+                    "Base de datos Despensa El Mandadito.sql",
+            };
+        }
+    }
     async generarRespaldoSQL() {
         const timestamp = new Date().toISOString();
+        let rutaTemporal = "";
         try {
-            const unidadDetectada = this.encontrarUnidadPendrive();
-            if (!unidadDetectada) {
-                throw new Error("No se detectó ningún pendrive o memoria extraíble con escritura disponible.");
+            const { carpeta, archivo, rutaDestino } = this.obtenerRutaDestino();
+            if (!fs.existsSync(carpeta)) {
+                fs.mkdirSync(carpeta, { recursive: true });
             }
-            const dbConfig = {
-                host: this.configService.get("DB_HOST") || "localhost",
-                port: Number(this.configService.get("DB_PORT") || 3306),
-                user: this.configService.get("DB_USER") || "root",
-                password: this.configService.get("DB_PASSWORD") || "Ayacucho10",
-                database: this.configService.get("DB_NAME") || "despensaelmandadito",
-            };
-            const nombreArchivo = this.configService.get("BACKUP_FILE_NAME") ||
-                "Base de datos Despensa El Mandadito.sql";
-            const rutaDestino = path.join(unidadDetectada, nombreArchivo);
-            const rutaTemporal = path.join(unidadDetectada, `${nombreArchivo}.tmp`);
-            await mysqldump({
-                connection: dbConfig,
-                dumpToFile: rutaTemporal,
-            });
+            rutaTemporal = `${rutaDestino}.tmp`;
+            if (fs.existsSync(rutaTemporal)) {
+                fs.unlinkSync(rutaTemporal);
+            }
+            const host = this.configService.get("DB_HOST") || "localhost";
+            const port = String(this.configService.get("DB_PORT") || 3306);
+            const user = this.configService.get("DB_USER") || "root3";
+            const password = this.configService.get("DB_PASSWORD") || "Despensa10";
+            const database = this.configService.get("DB_NAME") || "despensaelmandadito";
+            const mysqldumpBin = this.configService.get("MYSQLDUMP_PATH") || "mysqldump";
+            await execFileAsync(mysqldumpBin, [
+                `-u${user}`,
+                `-p${password}`,
+                "-h",
+                host,
+                "-P",
+                port,
+                "--result-file",
+                rutaTemporal,
+                database,
+            ], { windowsHide: true });
             if (!fs.existsSync(rutaTemporal)) {
-                throw new Error(`No se pudo generar el archivo temporal en ${unidadDetectada}.`);
+                throw new Error(`No se generó el archivo temporal en ${carpeta}.`);
             }
-            // Reemplazo atómico en Windows: borrar destino previo si existe y mover .tmp
+            const stats = fs.statSync(rutaTemporal);
+            if (stats.size <= 0) {
+                fs.unlinkSync(rutaTemporal);
+                throw new Error("El respaldo se generó vacío (0 bytes).");
+            }
             if (fs.existsSync(rutaDestino)) {
                 fs.unlinkSync(rutaDestino);
             }
@@ -139,13 +183,21 @@ let BackupService = BackupService_1 = class BackupService {
             return {
                 success: true,
                 path: rutaDestino,
-                archivo: nombreArchivo,
-                unidad: unidadDetectada,
+                archivo,
+                sizeBytes: stats.size,
                 timestamp,
             };
         }
         catch (error) {
-            const msg = error?.message || String(error);
+            if (rutaTemporal && fs.existsSync(rutaTemporal)) {
+                try {
+                    fs.unlinkSync(rutaTemporal);
+                }
+                catch {
+                    // ignorar
+                }
+            }
+            const msg = error?.stderr || error?.message || String(error);
             this.logger.error(`Error al generar el respaldo: ${msg}`);
             return { success: false, error: msg, timestamp };
         }
@@ -157,24 +209,15 @@ let BackupService = BackupService_1 = class BackupService {
         const expresion = this.configService.get("BACKUP_CRON_EXPR") ||
             "0 10,12,16,18,20 * * *";
         this.cronTask = cron.schedule(expresion, async () => {
-            this.logger.log("Ejecutando respaldo automático programado en pendrive...");
+            this.logger.log("Ejecutando respaldo automático programado...");
             const resultado = await this.generarRespaldoSQL();
             if (resultado.success) {
-                this.logger.log(`Respaldo automático actualizado en: ${resultado.path}`);
+                this.logger.log(`Respaldo automático actualizado en: ${resultado.path} (${resultado.sizeBytes} bytes)`);
             }
             else {
-                this.logger.warn(`Respaldo automático omitido/fallido: ${resultado.error}`);
+                this.logger.warn(`Respaldo automático fallido: ${resultado.error}`);
             }
         });
-    }
-    obtenerEstadoUnidad() {
-        const unidad = this.encontrarUnidadPendrive();
-        return {
-            usbDetectado: Boolean(unidad),
-            unidad,
-            archivo: this.configService.get("BACKUP_FILE_NAME") ||
-                "Base de datos Despensa El Mandadito.sql",
-        };
     }
 };
 exports.BackupService = BackupService;

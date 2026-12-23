@@ -1,4 +1,10 @@
-import { Controller, Get, Post } from "@nestjs/common";
+import {
+  Controller,
+  Get,
+  HttpException,
+  HttpStatus,
+  Post,
+} from "@nestjs/common";
 import { BackupService } from "./backup.service";
 
 @Controller("backup")
@@ -12,6 +18,10 @@ export class BackupController {
 
   @Post("sql")
   async crearBackupSql() {
-    return this.backupService.generarRespaldoSQL();
+    const resultado = await this.backupService.generarRespaldoSQL();
+    if (!resultado.success) {
+      throw new HttpException(resultado, HttpStatus.INTERNAL_SERVER_ERROR);
+    }
+    return resultado;
   }
 }

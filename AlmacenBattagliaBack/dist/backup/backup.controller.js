@@ -20,7 +20,11 @@ let BackupController = class BackupController {
         return this.backupService.obtenerEstadoUnidad();
     }
     async crearBackupSql() {
-        return this.backupService.generarRespaldoSQL();
+        const resultado = await this.backupService.generarRespaldoSQL();
+        if (!resultado.success) {
+            throw new common_1.HttpException(resultado, common_1.HttpStatus.INTERNAL_SERVER_ERROR);
+        }
+        return resultado;
     }
 };
 exports.BackupController = BackupController;

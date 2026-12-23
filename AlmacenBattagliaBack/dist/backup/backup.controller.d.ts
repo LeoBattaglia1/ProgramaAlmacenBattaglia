@@ -4,8 +4,14 @@ export declare class BackupController {
     constructor(backupService: BackupService);
     estado(): {
         usbDetectado: boolean;
-        unidad: string | null;
+        unidad: string;
         archivo: string;
+        rutaDestino: string;
+    } | {
+        usbDetectado: boolean;
+        unidad: null;
+        archivo: string;
+        rutaDestino?: undefined;
     };
     crearBackupSql(): Promise<import("./backup.service").ResultadoBackup>;
 }

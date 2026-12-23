@@ -4,7 +4,7 @@ export interface ResultadoBackup {
     success: boolean;
     path?: string;
     archivo?: string;
-    unidad?: string;
+    sizeBytes?: number;
     timestamp?: string;
     error?: string;
 }
@@ -15,11 +15,18 @@ export declare class BackupService implements OnModuleInit {
     constructor(configService: ConfigService);
     onModuleInit(): void;
     private encontrarUnidadPendrive;
-    generarRespaldoSQL(): Promise<ResultadoBackup>;
-    iniciarProgramadorDeRespaldos(): void;
+    private obtenerRutaDestino;
     obtenerEstadoUnidad(): {
         usbDetectado: boolean;
-        unidad: string | null;
+        unidad: string;
         archivo: string;
+        rutaDestino: string;
+    } | {
+        usbDetectado: boolean;
+        unidad: null;
+        archivo: string;
+        rutaDestino?: undefined;
     };
+    generarRespaldoSQL(): Promise<ResultadoBackup>;
+    iniciarProgramadorDeRespaldos(): void;
 }
